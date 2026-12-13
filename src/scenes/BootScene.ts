@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CampfireLoader, CAMP_ADAM_KEY, CAMP_ADAM_PATH } from './CampfireLoader';
 import { TILESETS } from '../config/tilesets';
 import { LEVELS } from '../config/levels';
 import { CHARACTERS } from '../config/characters';
@@ -19,12 +20,19 @@ import {
 } from '../config/treasure';
 
 export class BootScene extends Phaser.Scene {
+  private camp?: CampfireLoader;
+
   constructor() {
-    super('Boot');
+    super({
+      key: 'Boot',
+      // tiny pack loaded before preload(): pixel Adam for the campfire loading scene
+      pack: { files: [{ type: 'spritesheet', key: CAMP_ADAM_KEY, url: CAMP_ADAM_PATH, frameConfig: { frameWidth: 114, frameHeight: 56 } }] } as unknown as Phaser.Types.Scenes.SettingsConfig['pack'],
+    });
   }
 
   preload(): void {
-    this.drawLoadingBar();
+    this.camp = new CampfireLoader(this);
+    this.load.on('progress', (value: number) => this.camp?.setProgress(value));
 
     for (const tileset of Object.values(TILESETS)) {
       if (tileset.mode === 'tilemap') {
@@ -70,26 +78,11 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.game.events.emit('assetsReady');
-  }
-
-  private drawLoadingBar(): void {
-    const { width, height } = this.cameras.main;
-    const box = this.add.graphics();
-    const bar = this.add.graphics();
-
-    box.fillStyle(0x1a1a2e, 1);
-    box.fillRect(width / 2 - 160, height / 2 - 20, 320, 40);
-
-    this.load.on('progress', (value: number) => {
-      bar.clear();
-      bar.fillStyle(0x39ff88, 1);
-      bar.fillRect(width / 2 - 150, height / 2 - 10, 300 * value, 20);
-    });
-
-    this.load.on('complete', () => {
-      bar.destroy();
-      box.destroy();
-    });
+    const done = () => {
+      this.game.events.emit('assetsReady');
+      this.scene.stop();
+    };
+    if (this.camp) this.camp.finish(done);
+    else done();
   }
 }

@@ -3,6 +3,16 @@
  * Portfolio content (bio, experience, projects...) lives in src/content/i18n instead.
  */
 const en = {
+  // loading screen (campfire)
+  'load.status1': 'Gathering firewood…',
+  'load.status2': 'Lighting the campfire…',
+  'load.status3': 'The fire is ready…',
+  'load.tip1': 'Tip: press E at a wooden sign to read it.',
+  'load.tip2': 'Tip: golden frames hide my design work. Find all 10!',
+  'load.tip3': 'Tip: push against a wall and press Up to wall-jump.',
+  'load.tip4': 'Tip: Down + Space in the air bounces you off enemies and spikes.',
+  'load.tip5': 'Tip: hold F to turn a full orb into a heart.',
+  'load.tip6': 'Recruiter? The CV button and the 1-minute portfolio are always one click away.',
   // title screen
   'menu.play': 'Play',
   'menu.chapters': 'Chapters',
@@ -154,6 +164,15 @@ const en = {
 export type StringKey = keyof typeof en;
 
 const fr: Partial<Record<StringKey, string>> = {
+  'load.status1': 'On ramasse du bois…',
+  'load.status2': 'On allume le feu de camp…',
+  'load.status3': 'Le feu est prêt…',
+  'load.tip1': 'Astuce : appuie sur E devant un panneau pour le lire.',
+  'load.tip2': 'Astuce : les cadres dorés cachent mes créations graphiques. Trouve les 10 !',
+  'load.tip3': 'Astuce : pousse contre un mur et appuie sur Haut pour un saut mural.',
+  'load.tip4': 'Astuce : Bas + Espace en l’air te fait rebondir sur les ennemis et les pics.',
+  'load.tip5': 'Astuce : maintiens F pour transformer l’orbe pleine en cœur.',
+  'load.tip6': 'Recruteur ? Le bouton CV et le portfolio en 1 minute sont toujours à un clic.',
   'menu.play': 'Jouer',
   'menu.chapters': 'Chapitres',
   'menu.portfolio': 'Voir le portfolio (1 min)',
@@ -280,6 +299,15 @@ const fr: Partial<Record<StringKey, string>> = {
 };
 
 const ar: Partial<Record<StringKey, string>> = {
+  'load.status1': 'نجمع الحطب…',
+  'load.status2': 'نشعل نار المخيم…',
+  'load.status3': 'النار جاهزة…',
+  'load.tip1': 'نصيحة: اضغط E أمام لافتة خشبية لقراءتها.',
+  'load.tip2': 'نصيحة: الإطارات الذهبية تخفي أعمالي في التصميم. اعثر على الـ10 كلها!',
+  'load.tip3': 'نصيحة: ادفع نحو جدار واضغط السهم العلوي لتقفز منه.',
+  'load.tip4': 'نصيحة: السهم السفلي مع المسافة في الهواء يجعلك ترتد عن الأعداء والأشواك.',
+  'load.tip5': 'نصيحة: اضغط مطولًا على F لتحويل الكرة الممتلئة إلى قلب.',
+  'load.tip6': 'مسؤول توظيف؟ زر السيرة الذاتية والملف المختصر في دقيقة واحدة دائمًا على بعد نقرة.',
   'menu.play': 'ابدأ اللعب',
   'menu.chapters': 'الفصول',
   'menu.portfolio': 'عرض الملف المهني (دقيقة واحدة)',
