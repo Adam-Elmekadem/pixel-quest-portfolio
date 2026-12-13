@@ -1,0 +1,214 @@
+{
+  "tagline": "Tools and disciplines I bring to every project, with where I used them.",
+  "groups": [
+    {
+      "name": "Languages",
+      "items": [
+        {
+          "name": "TypeScript",
+          "usedIn": [
+            "easymouse",
+            "vibera",
+            "offchat",
+            "showcase"
+          ]
+        },
+        {
+          "name": "JavaScript",
+          "usedIn": [
+            "opportunia"
+          ]
+        },
+        {
+          "name": "PHP",
+          "usedIn": [
+            "showcase",
+            "opportunia"
+          ]
+        },
+        {
+          "name": "Java",
+          "usedIn": []
+        },
+        {
+          "name": "Python",
+          "usedIn": []
+        },
+        {
+          "name": "SQL",
+          "usedIn": [
+            "vibera",
+            "showcase",
+            "opportunia"
+          ]
+        },
+        {
+          "name": "HTML5 / CSS3",
+          "usedIn": [
+            "easymouse",
+            "showcase"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Front-end and mobile",
+      "items": [
+        {
+          "name": "React",
+          "usedIn": [
+            "showcase",
+            "opportunia"
+          ]
+        },
+        {
+          "name": "Next.js",
+          "usedIn": [
+            "easymouse",
+            "vibera",
+            "showcase"
+          ]
+        },
+        {
+          "name": "React Native (Expo)",
+          "usedIn": [
+            "showcase"
+          ]
+        },
+        {
+          "name": "Tailwind CSS",
+          "usedIn": [
+            "easymouse",
+            "showcase",
+            "opportunia"
+          ]
+        },
+        {
+          "name": "GSAP / Motion",
+          "usedIn": [
+            "easymouse"
+          ]
+        },
+        {
+          "name": "Phaser",
+          "usedIn": [
+            "pixel-quest"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Back-end and data",
+      "items": [
+        {
+          "name": "Laravel (Sanctum)",
+          "usedIn": [
+            "showcase",
+            "opportunia"
+          ]
+        },
+        {
+          "name": "Spring Boot",
+          "usedIn": []
+        },
+        {
+          "name": "Node.js",
+          "usedIn": [
+            "offchat"
+          ]
+        },
+        {
+          "name": "Supabase / PostgreSQL",
+          "usedIn": [
+            "easymouse",
+            "vibera",
+            "opportunia"
+          ]
+        },
+        {
+          "name": "MySQL",
+          "usedIn": [
+            "showcase",
+            "opportunia"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tools",
+      "items": [
+        {
+          "name": "Git / GitHub / GitLab",
+          "usedIn": []
+        },
+        {
+          "name": "Docker",
+          "usedIn": []
+        },
+        {
+          "name": "Netlify / Vercel",
+          "usedIn": [
+            "easymouse",
+            "vibera",
+            "showcase"
+          ]
+        },
+        {
+          "name": "Vite",
+          "usedIn": [
+            "opportunia",
+            "pixel-quest"
+          ]
+        },
+        {
+          "name": "Turborepo / Vitest",
+          "usedIn": [
+            "offchat"
+          ]
+        },
+        {
+          "name": "Jira",
+          "usedIn": []
+        }
+      ]
+    },
+    {
+      "name": "Design",
+      "items": [
+        {
+          "name": "Figma",
+          "usedIn": []
+        },
+        {
+          "name": "Photoshop",
+          "usedIn": []
+        },
+        {
+          "name": "Illustrator",
+          "usedIn": []
+        },
+        {
+          "name": "Visual identity and branding",
+          "usedIn": []
+        }
+      ]
+    }
+  ],
+  "softSkills": {
+    "interpersonal": [
+      "Communication",
+      "Teamwork",
+      "Teaching"
+    ],
+    "leadership": [
+      "Initiative",
+      "Accountability",
+      "Mentoring"
+    ],
+    "mindset": [
+      "Adaptability",
+      "Creativity",
+      "Autonomy"
+    ]
+  }
+}

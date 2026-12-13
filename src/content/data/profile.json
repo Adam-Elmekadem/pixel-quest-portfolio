@@ -1,0 +1,60 @@
+{
+  "name": "Adam Elmekadem",
+  "title": "Full-Stack Developer",
+  "location": "Salé, Morocco",
+  "tagline": "I build complete products across web, mobile and desktop, with a designer's eye.",
+  "bio": [
+    "I'm Adam Elmekadem, a full-stack developer and graphic designer from Salé, Morocco. I hold a Specialized Technician Diploma (DTS) in Digital Development from CMC Tamesna, and I currently teach computer science to primary and middle school students at Jenin Institute.",
+    "I build with React, Next.js, TypeScript, Laravel and Supabase, and I care about performance, accessibility and the small details that make an interface clear. Before code, I spent 2+ years designing visual identities for international clients."
+  ],
+  "stats": [
+    {
+      "label": "Shipped projects",
+      "value": "10+"
+    },
+    {
+      "label": "Years of freelance design",
+      "value": "2+"
+    },
+    {
+      "label": "Languages spoken",
+      "value": "4"
+    }
+  ],
+  "contact": [
+    {
+      "label": "Email",
+      "href": "mailto:adamelmekadem61@gmail.com"
+    },
+    {
+      "label": "GitHub",
+      "href": "https://github.com/Adam-Elmekadem"
+    },
+    {
+      "label": "LinkedIn",
+      "href": "https://linkedin.com/in/adam-elmekadem"
+    }
+  ],
+  "cv": {
+    "label": "Download CV (PDF)",
+    "href": "cv/Adam_Elmekadem_CV.pdf"
+  },
+  "languages": [
+    {
+      "name": "Arabic",
+      "level": "Native"
+    },
+    {
+      "name": "French",
+      "level": "B2"
+    },
+    {
+      "name": "English",
+      "level": "B1"
+    },
+    {
+      "name": "Japanese",
+      "level": "A1"
+    }
+  ]
+}

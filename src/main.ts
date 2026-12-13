@@ -3,6 +3,9 @@ import './ui/ui.css';
 import { BootScene } from './scenes/BootScene';
 import { LevelScene } from './scenes/LevelScene';
 import { levelSelectMenu } from './ui/LevelSelectMenu';
+import { mountQuickLinks } from './ui/QuickLinks';
+
+mountQuickLinks();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,

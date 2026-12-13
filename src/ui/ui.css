@@ -284,3 +284,35 @@
 .pq-level-card.pq-locked .pq-level-card-status {
   color: #6c7a86;
 }
+
+/* Always-visible recruiter links */
+.pq-quicklinks {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  display: flex;
+  gap: 8px;
+}
+
+.pq-quicklink {
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  color: #9ad9b8;
+  background: rgba(10, 10, 18, 0.8);
+  border: 1px solid #2a5a3f;
+  border-radius: 4px;
+  padding: 6px 12px;
+  text-decoration: none;
+}
+
+.pq-quicklink:hover,
+.pq-quicklink:focus-visible {
+  color: #0a0a12;
+  background: #9ad9b8;
+  outline: none;
+}
+
+.pq-tag small {
+  color: #6f9c86;
+}

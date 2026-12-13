@@ -1,0 +1,70 @@
+{
+  "tagline": "A timeline of where I've built, taught and learned.",
+  "timeline": [
+    {
+      "id": "jenin-teacher",
+      "role": "Computer Science Teacher",
+      "organization": "Jenin Institute",
+      "start": "2026-09-16",
+      "end": null,
+      "description": "Teaching computer science to primary and middle school students: lessons, exercises and assessments.",
+      "achievements": [
+        "Teaching",
+        "Curriculum preparation",
+        "Mentoring students"
+      ]
+    },
+    {
+      "id": "snrt-2026",
+      "role": "Software Development Intern",
+      "organization": "SNRT · 1 month · Salé, Morocco",
+      "start": "2026",
+      "end": "2026",
+      "description": "Developed a full-stack web application with Spring Boot and React under the supervision of the head of the IT department (DISI).",
+      "achievements": [
+        "Spring Boot API",
+        "React front end",
+        "Team collaboration"
+      ]
+    },
+    {
+      "id": "snrt-2025",
+      "role": "Software Development Intern",
+      "organization": "SNRT · 1 month · Salé, Morocco",
+      "start": "2025",
+      "end": "2025",
+      "description": "Developed a Laravel application to manage the television video archive.",
+      "achievements": [
+        "Video archive management",
+        "Admin interface",
+        "Team collaboration"
+      ]
+    },
+    {
+      "id": "cmc-dts",
+      "role": "DTS in Digital Development",
+      "organization": "CMC Tamesna, Groupe d'Excellence",
+      "start": "2024",
+      "end": "2026",
+      "description": "Specialized Technician Diploma in Digital Development.",
+      "achievements": [
+        "Full-stack development",
+        "Team projects",
+        "Opportunia, Showcase"
+      ]
+    },
+    {
+      "id": "freelance-design",
+      "role": "Freelance Graphic Designer",
+      "organization": "Upwork & Fiverr · remote",
+      "start": "2022",
+      "end": "2024",
+      "description": "Visual identities and creative projects for international clients.",
+      "achievements": [
+        "Visual identities",
+        "Creative projects",
+        "International collaboration"
+      ]
+    }
+  ]
+}

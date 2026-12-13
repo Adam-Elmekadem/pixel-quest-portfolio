@@ -19,9 +19,7 @@ import {
   ROTATING_COIN_KEY,
 } from '../config/decor';
 import { TREASURE_CHEST_KEY } from '../config/treasure';
-import { ABOUT_CONTENT } from '../content/about';
-import { SKILLS_CONTENT } from '../content/skills';
-import { EXPERIENCE_CONTENT } from '../content/experience';
+import { PROFILE, SKILLS, EXPERIENCE } from '../content';
 import { markCompleted } from '../state/progress';
 import { treasurePanel, type TreasureContent } from '../ui/TreasurePanel';
 import { pauseMenu } from '../ui/PauseMenu';
@@ -125,11 +123,11 @@ function generateEnemySpawns(
 function contentFor(level: LevelConfig): TreasureContent {
   switch (level.lootContentKey) {
     case 'about':
-      return { type: 'about', title: 'About Me', data: ABOUT_CONTENT };
+      return { type: 'about', title: 'About Me', data: PROFILE };
     case 'skills':
-      return { type: 'skills', title: 'Skills', data: SKILLS_CONTENT };
+      return { type: 'skills', title: 'Skills', data: SKILLS };
     case 'experience':
-      return { type: 'experience', title: 'Experience', data: EXPERIENCE_CONTENT };
+      return { type: 'experience', title: 'Experience', data: EXPERIENCE };
   }
 }
 

@@ -1,0 +1,140 @@
+[
+  {
+    "id": "easymouse",
+    "title": "EasyMouse",
+    "year": 2026,
+    "role": "Solo developer and designer",
+    "summary": "Android app + Windows companion that turn a phone into a touchpad, presentation remote and mini keyboard, paired by QR code.",
+    "stack": [
+      "Android",
+      "Windows",
+      "Next.js 16",
+      "Tailwind CSS 4",
+      "GSAP",
+      "Motion",
+      "Supabase",
+      "Netlify"
+    ],
+    "highlights": [
+      "Touchpad, presentation and mini keyboard modes",
+      "QR quick connect",
+      "Release data and ratings served from Supabase",
+      "v1.0.1 shipped December 2026"
+    ],
+    "links": {
+      "repo": "https://github.com/Adam-Elmekadem/easymouse-website",
+      "demo": ""
+    },
+    "level": "gallery",
+    "featured": true
+  },
+  {
+    "id": "vibera",
+    "title": "Vibera",
+    "year": 2026,
+    "role": "Full-stack developer",
+    "summary": "Cinema, music, anime and gaming in one universe, fed by an automated data pipeline.",
+    "stack": [
+      "Next.js",
+      "Supabase",
+      "PostgreSQL",
+      "Edge Functions",
+      "pg_cron",
+      "Netlify"
+    ],
+    "highlights": [
+      "One connector per source, hashed raw snapshots, SQL normalisers",
+      "Top 2,000 AniList titles seeded, refreshed daily",
+      "English, French and Arabic (RTL)"
+    ],
+    "links": {
+      "repo": "",
+      "demo": ""
+    },
+    "level": "gallery",
+    "featured": true
+  },
+  {
+    "id": "offchat",
+    "title": "OFFCHAT",
+    "year": 2026,
+    "role": "Solo developer",
+    "summary": "Offline, end-to-end encrypted peer-to-peer messenger for the terminal over LAN.",
+    "stack": [
+      "TypeScript",
+      "Node.js",
+      "pnpm",
+      "Turborepo",
+      "Vitest"
+    ],
+    "highlights": [
+      "UDP discovery, TCP sessions",
+      "X25519 + ChaCha20-Poly1305",
+      "Hexagonal monorepo, standalone Windows .exe"
+    ],
+    "links": {
+      "repo": "https://github.com/Adam-Elmekadem/OFFCHAT",
+      "demo": ""
+    },
+    "level": "gallery",
+    "featured": true
+  },
+  {
+    "id": "showcase",
+    "title": "Showcase",
+    "year": "2025-present",
+    "role": "Full-stack developer (web, API and mobile)",
+    "summary": "Social film-tracking platform: log, rate and review films, follow users, watchlists, lists and shareable showcases.",
+    "stack": [
+      "Next.js",
+      "React",
+      "TypeScript",
+      "Tailwind CSS",
+      "Laravel",
+      "Sanctum",
+      "MySQL",
+      "TMDB API",
+      "React Native (Expo)",
+      "Cloudinary"
+    ],
+    "highlights": [
+      "Secure REST API with Laravel Sanctum",
+      "TMDB sync",
+      "Notifications and @mentions",
+      "Showcases exportable as images",
+      "Expo mobile companion app"
+    ],
+    "links": {
+      "repo": "https://github.com/Adam-Elmekadem/ShowCase",
+      "demo": ""
+    },
+    "level": "gallery",
+    "featured": false
+  },
+  {
+    "id": "opportunia",
+    "title": "Opportunia",
+    "year": "2024-2026",
+    "role": "Full-stack developer",
+    "summary": "Platform matching students with companies.",
+    "stack": [
+      "React",
+      "Vite",
+      "Tailwind CSS",
+      "Laravel",
+      "MySQL",
+      "Supabase"
+    ],
+    "highlights": [
+      "Secure Sanctum APIs",
+      "Feedback with optimistic UI",
+      "Tests and operations scripts"
+    ],
+    "links": {
+      "repo": "",
+      "demo": ""
+    },
+    "level": "gallery",
+    "featured": false
+  }
+]

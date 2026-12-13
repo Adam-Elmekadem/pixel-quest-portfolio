@@ -1,13 +1,17 @@
-import type { AboutContent } from '../content/about';
-import type { SkillsContent } from '../content/skills';
-import type { ExperienceContent } from '../content/experience';
+import {
+  formatPeriod,
+  projectTitle,
+  type Experience,
+  type Profile,
+  type Skills,
+} from '../content';
 
 export type TreasureContent =
-  | { type: 'about'; title: string; data: AboutContent }
-  | { type: 'skills'; title: string; data: SkillsContent }
-  | { type: 'experience'; title: string; data: ExperienceContent };
+  | { type: 'about'; title: string; data: Profile }
+  | { type: 'skills'; title: string; data: Skills }
+  | { type: 'experience'; title: string; data: Experience };
 
-function renderAbout(content: AboutContent): string {
+function renderAbout(content: Profile): string {
   const statsHtml = content.stats
     .map(
       (s) =>
@@ -18,27 +22,34 @@ function renderAbout(content: AboutContent): string {
   const linksHtml = content.contact
     .map((c) => `<a href="${c.href}" target="_blank" rel="noopener noreferrer">${c.label}</a>`)
     .join('');
+  const cvHtml = `<a href="${content.cv.href}" download>${content.cv.label}</a>`;
 
   return `
-    <div class="pq-tagline">${content.name} · ${content.tagline}</div>
+    <div class="pq-tagline">${content.name} · ${content.title} · ${content.tagline}</div>
     <div class="pq-bio">${bioHtml}</div>
     <div class="pq-stats">${statsHtml}</div>
-    <div class="pq-links">${linksHtml}</div>
+    <div class="pq-links">${linksHtml}${cvHtml}</div>
   `;
 }
 
-function renderSkills(content: SkillsContent): string {
-  const barsHtml = content.hardSkills
-    .map(
-      (s) => `
-      <div class="pq-skill-row">
-        <span class="pq-skill-name">${s.name}</span>
-        <div class="pq-skill-track"><div class="pq-skill-fill" style="width:${s.proficiency}%"></div></div>
+function renderSkills(content: Skills): string {
+  const groupsHtml = content.groups
+    .map((group) => {
+      const items = group.items
+        .map((item) => {
+          const used = item.usedIn.map(projectTitle).join(', ');
+          const title = used ? ` title="Used in ${used}"` : '';
+          return `<span class="pq-tag"${title}>${item.name}${used ? ` <small>· ${used}</small>` : ''}</span>`;
+        })
+        .join('');
+      return `
+      <div class="pq-soft-group">
+        <span class="pq-soft-label">${group.name}</span>
+        <div class="pq-tag-row">${items}</div>
       </div>
-    `,
-    )
+    `;
+    })
     .join('');
-  const stackHtml = content.techStack.map((t) => `<span class="pq-tag">${t}</span>`).join('');
   const softHtml = (label: string, items: string[]) => `
     <div class="pq-soft-group">
       <span class="pq-soft-label">${label}</span>
@@ -48,22 +59,21 @@ function renderSkills(content: SkillsContent): string {
 
   return `
     <div class="pq-tagline">${content.tagline}</div>
-    <div class="pq-skill-list">${barsHtml}</div>
-    <div class="pq-tag-row" style="margin: 16px 0;">${stackHtml}</div>
+    ${groupsHtml}
     ${softHtml('Interpersonal', content.softSkills.interpersonal)}
     ${softHtml('Leadership', content.softSkills.leadership)}
     ${softHtml('Mindset', content.softSkills.mindset)}
   `;
 }
 
-function renderExperience(content: ExperienceContent): string {
+function renderExperience(content: Experience): string {
   const itemsHtml = content.timeline
     .map(
       (e) => `
       <div class="pq-timeline-item">
         <div class="pq-timeline-header">
           <span class="pq-timeline-role">${e.role}</span>
-          <span class="pq-timeline-period">${e.period}</span>
+          <span class="pq-timeline-period">${formatPeriod(e)}</span>
         </div>
         <div class="pq-timeline-org">${e.organization}</div>
         <p class="pq-timeline-desc">${e.description}</p>
