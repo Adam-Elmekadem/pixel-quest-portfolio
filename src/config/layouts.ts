@@ -7,7 +7,7 @@ export interface EnemySpot {
   /** stands on a platform this many tiles up (0 = ground) */
   h?: number;
   tier: 1 | 2 | 3;
-  /** only in Challenge mode */
+  /** only in Hard mode */
   challenge?: boolean;
 }
 
@@ -16,6 +16,8 @@ export interface LevelLayout {
   cols: number;
   platforms: Array<[x0: number, x1: number, h: number]>;
   enemies: EnemySpot[];
+  /** spike strips on the ground [x0, x1] (inclusive cols); pogo off them or jump over */
+  spikes?: Array<[x0: number, x1: number]>;
   /** design treasure spots, same order as TREASURE_SPOTS[levelId] */
   treasures: Array<{ col: number; h: number }>;
 }
@@ -24,6 +26,11 @@ export const LAYOUTS: Record<string, LevelLayout> = {
   home: {
     environment: 'golden-forest',
     cols: 120,
+    spikes: [
+      [36, 39],
+      [56, 59],
+      [86, 89],
+    ],
     platforms: [
       [14, 18, 3],
       [22, 25, 5],
@@ -48,6 +55,12 @@ export const LAYOUTS: Record<string, LevelLayout> = {
   experience: {
     environment: 'city',
     cols: 130,
+    spikes: [
+      [33, 36],
+      [57, 60],
+      [89, 92],
+      [103, 106],
+    ],
     platforms: [
       [12, 15, 3],
       [18, 21, 5],
@@ -77,6 +90,12 @@ export const LAYOUTS: Record<string, LevelLayout> = {
   skills: {
     environment: 'night-woods',
     cols: 130,
+    spikes: [
+      [24, 27],
+      [47, 50],
+      [62, 68],
+      [99, 103],
+    ],
     platforms: [
       [15, 17, 3],
       [21, 23, 5],

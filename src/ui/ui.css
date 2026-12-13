@@ -734,6 +734,49 @@
   background-size: contain;
 }
 
+.pq-diff-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.pq-diff-card {
+  font-family: var(--pq-pixel);
+  text-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  color: var(--pq-ink);
+  background: var(--pq-parchment);
+  border: 3px solid var(--pq-wood);
+  box-shadow: 0 3px 0 var(--pq-wood-dark);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pq-diff-card:hover,
+.pq-diff-card:focus-visible {
+  background: var(--pq-gold);
+  outline: none;
+}
+
+.pq-diff-name {
+  font-size: 20px;
+}
+
+.pq-diff-hint {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+@media (max-width: 560px) {
+  .pq-diff-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------- right-to-left (Arabic) ---------- */
 [dir='rtl'] .pq-choices {
   justify-content: flex-start;

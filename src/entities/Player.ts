@@ -4,7 +4,20 @@ import { ANIMATION_NAMES, type CharacterDef } from '../config/characters';
 import { audio } from '../audio';
 
 const LOOPING_ANIMATIONS = new Set(['idle', 'run', 'climb']);
-const MAX_HEALTH = 100;
+/** hearts: every hit costs one (two for heavy boss blows) */
+const DEFAULT_HEARTS = 5;
+/** focus is earned by landing hits and spent to heal one heart */
+export const FOCUS_MAX = 6;
+const FOCUS_HEAL_COST = 3;
+const HEAL_HOLD_MS = 750;
+
+const DASH_SPEED = 560;
+const DASH_MS = 150;
+const DASH_COOLDOWN_MS = 420;
+const POGO_BOUNCE = 360;
+
+const DASH_CODES = new Set(['ShiftLeft', 'ShiftRight', 'KeyX', 'KeyC']);
+const HEAL_CODES = new Set(['KeyF', 'KeyA']);
 
 const RUN_SPEED = 180;
 const JUMP_SPEED = 420;
@@ -45,6 +58,8 @@ export interface AttackEvent {
   damage: number;
   knock: number;
   facing: 1 | -1;
+  /** a downward air slash (pogo): hits below the hero */
+  down: boolean;
 }
 
 /**
@@ -55,7 +70,18 @@ export interface AttackEvent {
 export class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly character: CharacterDef;
   private readonly attackKey: Phaser.Input.Keyboard.Key;
-  private health = MAX_HEALTH;
+  private maxHealth = DEFAULT_HEARTS;
+  private health = DEFAULT_HEARTS;
+  private focus = 0;
+  private dashing = false;
+  private dashUntil = 0;
+  private dashReadyAt = 0;
+  private canAirDash = true;
+  private dashQueued = false;
+  private healHeld = false;
+  private healStartedAt = 0;
+  private downSlash = false;
+  private ghostAt = 0;
   private isDead = false;
   private invulnerableUntil = 0;
   private lockedUntil = 0;
@@ -65,6 +91,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private lastHitAt = 0;
   private blinkTween?: Phaser.Tweens.Tween;
   onHealthChange?: (health: number, maxHealth: number) => void;
+  onFocusChange?: (focus: number, max: number) => void;
 
   constructor(scene: Phaser.Scene, x: number, y: number, character: CharacterDef) {
     super(scene, x, y, textureKeyFor(character, 'idle'));
@@ -88,6 +115,53 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.play(this.animKey('idle'));
 
     this.attackKey = scene.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+
+    // dash and heal by physical key (event.code) so they work on any keyboard layout
+    const down = (e: KeyboardEvent) => {
+      if (DASH_CODES.has(e.code) && !e.repeat) this.dashQueued = true;
+      if (HEAL_CODES.has(e.code)) this.healHeld = true;
+    };
+    const up = (e: KeyboardEvent) => {
+      if (HEAL_CODES.has(e.code)) this.healHeld = false;
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    const detach = () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, detach);
+    this.once(Phaser.GameObjects.Events.DESTROY, detach);
+  }
+
+  get hearts(): number {
+    return this.health;
+  }
+
+  get dashActive(): boolean {
+    return this.dashing;
+  }
+
+  /** Story mode gives more hearts; call before the fight starts. */
+  setMaxHearts(n: number): void {
+    this.maxHealth = n;
+    this.health = n;
+    this.onHealthChange?.(this.health, this.maxHealth);
+  }
+
+  gainFocus(n = 1): void {
+    const next = Math.min(FOCUS_MAX, this.focus + n);
+    if (next !== this.focus) {
+      this.focus = next;
+      this.onFocusChange?.(this.focus, FOCUS_MAX);
+    }
+  }
+
+  /** Pogo off an enemy or spikes after a downward slash. */
+  pogo(): void {
+    (this.body as Phaser.Physics.Arcade.Body).setVelocityY(-POGO_BOUNCE);
+    this.canDoubleJump = true;
+    this.canAirDash = true;
   }
 
   get dead(): boolean {
@@ -130,12 +204,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** `fromX` is where the blow came from, so the hero is knocked away from it. */
-  takeDamage(amount: number, fromX?: number): void {
-    if (this.isDead || this.invulnerable) return;
+  takeDamage(amount = 1, fromX?: number): void {
+    if (this.isDead || this.invulnerable || this.dashing) return;
     if (getSettings().assistMode) return;
 
-    this.health = Math.max(0, this.health - amount);
-    this.onHealthChange?.(this.health, MAX_HEALTH);
+    this.healStartedAt = 0;
+    this.health = Math.max(0, this.health - Math.max(1, Math.round(amount)));
+    this.onHealthChange?.(this.health, this.maxHealth);
     if (this.health <= 0) {
       this.die();
       return;
@@ -166,8 +241,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Back on its feet at a checkpoint with full health. */
   revive(x: number, y: number): void {
     this.isDead = false;
-    this.health = MAX_HEALTH;
-    this.onHealthChange?.(this.health, MAX_HEALTH);
+    this.health = this.maxHealth;
+    this.onHealthChange?.(this.health, this.maxHealth);
+    this.focus = 0;
+    this.onFocusChange?.(0, FOCUS_MAX);
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.enable = true;
     body.reset(x, y);
@@ -210,7 +287,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.scene.time.delayedCall(move.hitAt, () => {
       if (this.comboStep !== step || this.isDead) return;
       this.lastHitAt = this.scene.time.now;
-      const event: AttackEvent = { step, damage: move.damage, knock: move.knock, facing: this.facing };
+      const event: AttackEvent = { step, damage: move.damage, knock: move.knock, facing: this.facing, down: this.downSlash };
       this.emit('attack', event);
     });
     this.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
@@ -225,19 +302,102 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.comboQueued = false;
   }
 
+  /** Returns true while the dash owns the hero's movement. */
+  private updateDash(body: Phaser.Physics.Arcade.Body, now: number): boolean {
+    if (this.dashing) {
+      if (now >= this.dashUntil) {
+        this.dashing = false;
+        body.setAllowGravity(true);
+        body.setVelocityX(body.velocity.x * 0.35);
+        return false;
+      }
+      if (now >= this.ghostAt) {
+        this.ghostAt = now + 35;
+        this.spawnGhost();
+      }
+      return true;
+    }
+    if (!this.dashQueued) return false;
+    this.dashQueued = false;
+    const onGround = body.blocked.down || body.touching.down;
+    if (now < this.dashReadyAt || (!onGround && !this.canAirDash)) return false;
+
+    if (!onGround) this.canAirDash = false;
+    this.endCombo();
+    this.dashing = true;
+    this.dashUntil = now + DASH_MS;
+    this.dashReadyAt = now + DASH_MS + DASH_COOLDOWN_MS;
+    this.healStartedAt = 0;
+    body.setAllowGravity(false);
+    body.setVelocity(this.facing * DASH_SPEED, 0);
+    this.play(this.animKey('run'), true);
+    audio.sfx('doublejump', { volume: 0.35, vary: 0.15 });
+    return true;
+  }
+
+  private spawnGhost(): void {
+    if (getSettings().reducedMotion) return;
+    const ghost = this.scene.add
+      .image(this.x, this.y, this.texture.key, this.frame.name)
+      .setFlipX(this.flipX)
+      .setScale(this.scaleX, this.scaleY)
+      .setDepth(this.depth - 0.1)
+      .setTint(0xffd9a0)
+      .setAlpha(0.45);
+    this.scene.tweens.add({ targets: ghost, alpha: 0, duration: 220, onComplete: () => ghost.destroy() });
+  }
+
+  /** Hold the heal key while standing still to turn 3 focus into a heart. */
+  private updateHeal(body: Phaser.Physics.Arcade.Body, onGround: boolean, now: number): boolean {
+    const canHeal = this.healHeld && onGround && !this.attacking && this.focus >= FOCUS_HEAL_COST && this.health < this.maxHealth;
+    if (!canHeal) {
+      if (this.healStartedAt) {
+        this.healStartedAt = 0;
+        this.clearTint();
+      }
+      return false;
+    }
+    if (!this.healStartedAt) this.healStartedAt = now;
+    body.setVelocityX(0);
+    this.play(this.animKey('idle'), true);
+    const k = (now - this.healStartedAt) / HEAL_HOLD_MS;
+    this.setTint(Phaser.Display.Color.GetColor(255, 255 - Math.round(60 * k), 255 - Math.round(140 * k)));
+    if (k >= 1) {
+      this.healStartedAt = 0;
+      this.clearTint();
+      this.focus -= FOCUS_HEAL_COST;
+      this.health = Math.min(this.maxHealth, this.health + 1);
+      this.onFocusChange?.(this.focus, FOCUS_MAX);
+      this.onHealthChange?.(this.health, this.maxHealth);
+      audio.sfx('checkpoint', { vary: 0 });
+      this.emit('heal');
+    }
+    return true;
+  }
+
   update(cursors: Phaser.Types.Input.Keyboard.CursorKeys): void {
-    if (this.isDead) return;
+    if (this.isDead || !this.body) return;
 
     const body = this.body as Phaser.Physics.Arcade.Body;
     const onGround = body.blocked.down || body.touching.down;
     const now = this.scene.time.now;
     if (onGround) this.canDoubleJump = true;
 
-    if (now < this.lockedUntil) return; // knocked back
+    if (onGround) this.canAirDash = true;
+    if (now < this.lockedUntil) {
+      this.dashQueued = false;
+      return; // knocked back
+    }
+
+    if (this.updateDash(body, now)) return;
+    if (this.updateHeal(body, onGround, now)) return;
 
     if (Phaser.Input.Keyboard.JustDown(this.attackKey)) {
-      if (!this.attacking) this.startAttack(0);
-      else if (now - this.lastHitAt < COMBO_WINDOW_MS) this.comboQueued = true;
+      if (!this.attacking) {
+        // Down + attack in the air slashes downward (pogo)
+        this.downSlash = !onGround && cursors.down.isDown;
+        this.startAttack(0);
+      } else if (now - this.lastHitAt < COMBO_WINDOW_MS && !this.downSlash) this.comboQueued = true;
     }
 
     // jump / double jump work even mid-attack, which cancels the swing

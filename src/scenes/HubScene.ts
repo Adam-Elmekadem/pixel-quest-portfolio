@@ -189,6 +189,7 @@ export class HubScene extends Phaser.Scene {
   }
 
   update(): void {
+    if (!this.cameras?.main) return; // stopped from outside mid-frame
     if (Phaser.Input.Keyboard.JustDown(this.escKey)) {
       this.game.events.emit('pq:title');
       return;

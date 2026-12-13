@@ -1,4 +1,4 @@
-import { getSettings, updateSettings } from '../state/settings';
+import { getSettings, updateSettings, type Difficulty } from '../state/settings';
 import { LANG, LANGS, setLang, t, type Lang } from '../i18n';
 import { CHARACTERS } from '../config/characters';
 import { audio } from '../audio';
@@ -43,11 +43,10 @@ class InfoPanel {
   }
 }
 
-type ToggleKey = 'sound' | 'assistMode' | 'challenge' | 'reducedMotion';
+type ToggleKey = 'sound' | 'assistMode' | 'reducedMotion';
 const OPTIONS: Array<{ key: ToggleKey; label: string; hint: string }> = [
   { key: 'sound', label: t('opt.sound'), hint: t('opt.sound.hint') },
   { key: 'assistMode', label: t('opt.assist'), hint: t('opt.assist.hint') },
-  { key: 'challenge', label: t('opt.challenge'), hint: t('opt.challenge.hint') },
   { key: 'reducedMotion', label: t('opt.motion'), hint: t('opt.motion.hint') },
 ];
 
@@ -58,6 +57,23 @@ function languageRow(): string {
   return `
     <div class="pq-option">
       <div><span class="pq-option-label">${t('opt.language')}</span><span class="pq-option-hint">${t('opt.language.hint')}</span></div>
+      <div class="pq-choices">${buttons}</div>
+    </div>`;
+}
+
+const DIFFICULTIES: Array<{ id: Difficulty; label: string; hint: string }> = [
+  { id: 'story', label: t('diff.story'), hint: t('diff.story.hint') },
+  { id: 'hard', label: t('diff.hard'), hint: t('diff.hard.hint') },
+];
+
+function difficultyRow(): string {
+  const current = getSettings().difficulty;
+  const buttons = DIFFICULTIES.map(
+    (d) => `<button class="pq-choice" data-difficulty="${d.id}" aria-pressed="${d.id === current}" title="${d.hint}">${d.label}</button>`,
+  ).join('');
+  return `
+    <div class="pq-option">
+      <div><span class="pq-option-label">${t('opt.difficulty')}</span><span class="pq-option-hint">${t('opt.difficulty.hint')}</span></div>
       <div class="pq-choices">${buttons}</div>
     </div>`;
 }
@@ -81,6 +97,15 @@ class OptionsPanel extends InfoPanel {
     this.panel.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((btn) => {
       btn.addEventListener('click', () => setLang(btn.dataset.lang as Lang));
     });
+    this.panel.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        updateSettings({ difficulty: btn.dataset.difficulty as Difficulty });
+        audio.sfx('ui-toggle');
+        this.panel
+          .querySelectorAll<HTMLButtonElement>('[data-difficulty]')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
     this.panel.querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((btn) => {
       btn.addEventListener('click', () => {
         updateSettings({ hero: btn.dataset.hero!, heroPicked: true });
@@ -100,7 +125,7 @@ class OptionsPanel extends InfoPanel {
         <button class="pq-toggle" data-key="${o.key}" aria-pressed="${settings[o.key]}">${settings[o.key] ? t('common.on') : t('common.off')}</button>
       </div>`,
     ).join('');
-    this.open(`<div class="pq-title">${t('options.title')}</div>${languageRow()}${heroRow()}${rows}`, onClose);
+    this.open(`<div class="pq-title">${t('options.title')}</div>${languageRow()}${difficultyRow()}${heroRow()}${rows}`, onClose);
     this.bindChoices();
 
     this.panel.querySelectorAll<HTMLButtonElement>('.pq-toggle').forEach((btn) => {
@@ -143,5 +168,34 @@ class CreditsPanel extends InfoPanel {
   }
 }
 
+/** Asked once, the first time Play or a chapter is started. */
+class DifficultyPanel extends InfoPanel {
+  show(onChosen: () => void, onCancel?: () => void): void {
+    let chosen = false;
+    const cards = DIFFICULTIES.map(
+      (d) => `<button class="pq-diff-card" data-pick="${d.id}">
+        <span class="pq-diff-name">${d.label}</span><span class="pq-diff-hint">${d.hint}</span></button>`,
+    ).join('');
+    this.open(
+      `<div class="pq-title">${t('diff.title')}</div><div class="pq-diff-cards">${cards}</div>
+       <p class="pq-option-hint">${t('diff.later')}</p>`,
+      () => {
+        if (!chosen) onCancel?.();
+      },
+    );
+    this.panel.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        updateSettings({ difficulty: btn.dataset.pick as Difficulty });
+        audio.sfx('ui-open');
+        chosen = true;
+        this.hide();
+        onChosen();
+      });
+    });
+    this.panel.querySelector<HTMLButtonElement>('[data-pick="hard"]')?.focus();
+  }
+}
+
 export const optionsPanel = new OptionsPanel();
+export const difficultyPanel = new DifficultyPanel();
 export const creditsPanel = new CreditsPanel();

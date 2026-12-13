@@ -3,14 +3,14 @@ import { LEVELS, type LevelConfig } from '../config/levels';
 import { ENVIRONMENTS, type EnvironmentDef } from '../config/environments';
 import { LAYOUTS, type LevelLayout } from '../config/layouts';
 import { selectedCharacter } from '../config/characters';
-import { getSettings } from '../state/settings';
-import { Player, type AttackEvent } from '../entities/Player';
+import { getSettings, isHard } from '../state/settings';
+import { Player, FOCUS_MAX, type AttackEvent } from '../entities/Player';
 import { Enemy, type CombatTuning } from '../entities/Enemy';
 import { getEnemiesByTier } from '../config/enemies';
 import { Boss } from '../entities/Boss';
 import { getBossDef } from '../config/bosses';
 import { HEALTH_BAR_FRAMES, healthBarKey } from '../config/hud';
-import { HeartHealth } from '../ui/HeartHealth';
+import { HeartsHud } from '../ui/HeartsHud';
 import { TREASURE_CHEST_KEY } from '../config/treasure';
 import { PROFILE, SKILLS, EXPERIENCE } from '../content';
 import { markCompleted } from '../state/progress';
@@ -37,8 +37,13 @@ const TREASURE_TRIGGER_DISTANCE = 40;
 const BOSS_TRIGGER_DISTANCE = 220;
 const RESPAWN_DELAY_MS = 1200;
 
-const CALM: CombatTuning = { damageScale: 0.6, speedScale: 1, windupMs: 450 };
-const CHALLENGE: CombatTuning = { damageScale: 1.4, speedScale: 1.2, windupMs: 300 };
+const STORY: CombatTuning = { damageScale: 1, speedScale: 0.9, windupMs: 480 };
+const HARD: CombatTuning = { damageScale: 1, speedScale: 1.15, windupMs: 320 };
+const STORY_HEARTS = 8;
+const HARD_HEARTS = 5;
+/** freeze-frame on a landed blow, ms */
+const HIT_STOP_MS = 45;
+const SLAM_RADIUS = 150;
 
 function contentFor(level: LevelConfig): TreasureContent {
   switch (level.lootContentKey) {
@@ -80,7 +85,13 @@ export class LevelScene extends Phaser.Scene {
   private bossDefeated = false;
   private bossHealthBar: Phaser.GameObjects.Image | null = null;
   private bossNameText: Phaser.GameObjects.Text | null = null;
-  private heartHealth!: HeartHealth;
+  private hud!: HeartsHud;
+  private hard = false;
+  private spikes!: Phaser.Physics.Arcade.StaticGroup;
+  private spikeSpans: Array<[number, number]> = [];
+  private lastSafeX = TILE * 3;
+  private respawning = false;
+  private projectiles: Phaser.Physics.Arcade.Image[] = [];
   private bgLayers: BgLayer[] = [];
   private wash: Phaser.GameObjects.Rectangle | null = null;
   private treasureSprite: Phaser.GameObjects.Sprite | null = null;
@@ -99,7 +110,8 @@ export class LevelScene extends Phaser.Scene {
     this.level = LEVELS.find((l) => l.id === this.levelId) ?? LEVELS[0];
     this.layout = LAYOUTS[this.level.id] ?? LAYOUTS.home;
     this.env = ENVIRONMENTS[this.layout.environment];
-    this.tuning = getSettings().challenge ? CHALLENGE : CALM;
+    this.hard = isHard();
+    this.tuning = this.hard ? HARD : STORY;
     audio.play(this.level.id as TrackId);
     this.rnd = new Phaser.Math.RandomDataGenerator([this.level.id]);
 
@@ -132,7 +144,8 @@ export class LevelScene extends Phaser.Scene {
     this.player.setDepth(2);
     this.player.on('attack', (e: AttackEvent) => this.handlePlayerAttack(e));
     this.player.on('death', () => this.handlePlayerDeath());
-    this.player.onHealthChange = (hp, max) => this.heartHealth.setHealthRatio(hp / max);
+    this.player.onHealthChange = (hp, max) => this.hud?.setHealth(hp, max);
+    this.player.onFocusChange = (f, max) => this.hud?.setFocus(f, max);
     this.physics.add.collider(this.player, this.ground);
     this.physics.add.collider(this.player, this.platforms);
 
@@ -144,6 +157,7 @@ export class LevelScene extends Phaser.Scene {
     );
     treasureCounter.show();
 
+    this.createSpikes();
     this.spawnEnemies();
     this.createBoss();
     this.createParticles();
@@ -192,8 +206,15 @@ export class LevelScene extends Phaser.Scene {
     this.enemies = this.enemies.filter((enemy) => enemy.active);
     for (const enemy of this.enemies) enemy.update(this.player.x, this.player.y);
 
-    if (this.boss?.active) this.boss.update(this.player.x, this.player.y);
+    if (this.boss?.active) {
+      this.boss.update(this.player.x, this.player.y);
+      if (this.boss.dangerous && this.physics.overlap(this.player, this.boss)) {
+        this.player.takeDamage(1, this.boss.x);
+      }
+    }
     this.checkBossProximity();
+    this.updateProjectiles();
+    this.trackSafeGround();
 
     const scrollX = this.cameras.main.scrollX;
     for (const { sprite, factor } of this.bgLayers) {
@@ -389,8 +410,12 @@ export class LevelScene extends Phaser.Scene {
     const step = allLines.length > 1 ? (endX - startX) / (allLines.length - 1) : 0;
 
     allLines.forEach((lines, i) => {
+      let x = startX + step * i;
+      for (const [c0, c1] of this.layout.spikes ?? []) {
+        if (x > c0 * TILE - TILE && x < (c1 + 2) * TILE) x = (c1 + 2.5) * TILE;
+      }
       const sprite = this.add
-        .image(startX + step * i, this.groundTop, 'pq-sign')
+        .image(x, this.groundTop, 'pq-sign')
         .setOrigin(0.5, 1)
         .setScale(1.5)
         .setDepth(1.5);
@@ -457,7 +482,7 @@ export class LevelScene extends Phaser.Scene {
   // ---------------------------------------------------------------- combat
 
   private spawnEnemies(): void {
-    const challenge = getSettings().challenge;
+    const challenge = this.hard;
     for (const spot of this.layout.enemies) {
       if (spot.challenge && !challenge) continue;
       const candidates = getEnemiesByTier(spot.tier).filter((e) => this.level.enemyIds.includes(e.id));
@@ -494,18 +519,33 @@ export class LevelScene extends Phaser.Scene {
   }
 
   /** The attacker swung; the player is hit only if still in reach (stepping back works). */
-  private resolveStrike(attacker: Phaser.GameObjects.Sprite, reach: number, damage: number, height: number): void {
+  /** Every blow costs one heart; the attacker's damage only matters for heavy boss moves. */
+  private resolveStrike(attacker: Phaser.GameObjects.Sprite, reach: number, _damage: number, height: number): void {
     if (this.player.dead) return;
     const dx = Math.abs(this.player.x - attacker.x);
     const dy = Math.abs(this.player.y - attacker.y);
-    if (dx <= reach && dy <= height) this.player.takeDamage(damage, attacker.x);
+    if (dx <= reach && dy <= height) this.player.takeDamage(1, attacker.x);
+  }
+
+  private hitStop(): void {
+    if (getSettings().reducedMotion) return;
+    this.physics.world.pause();
+    this.anims.pauseAll();
+    window.setTimeout(() => {
+      this.physics.world.resume();
+      this.anims.resumeAll();
+    }, HIT_STOP_MS);
   }
 
   private tryStomp(enemy: Enemy): void {
-    if (enemy.isDead || !this.player.falling) return;
+    if (enemy.isDead) return;
     const pb = this.player.body as Phaser.Physics.Arcade.Body;
     const eb = enemy.body as Phaser.Physics.Arcade.Body;
-    if (pb.bottom > eb.top + 14) return;
+    if (!this.player.falling || pb.bottom > eb.top + 14) {
+      // Hard mode: bumping into an enemy hurts
+      if (this.hard && !this.player.dashActive) this.player.takeDamage(1, enemy.x);
+      return;
+    }
     enemy.takeDamage(STOMP_DAMAGE, Math.sign(enemy.x - this.player.x) || 1, 60);
     this.player.bounce();
     audio.sfx('stomp');
@@ -515,31 +555,55 @@ export class LevelScene extends Phaser.Scene {
 
   private handlePlayerAttack(e: AttackEvent): void {
     let landed = false;
+    let pogo = false;
+    const px = this.player.x;
+    const pb = this.player.body as Phaser.Physics.Arcade.Body;
     const inFront = (x: number, reach: number) => {
-      const dx = (x - this.player.x) * e.facing;
+      const dx = (x - px) * e.facing;
       return dx >= -10 && dx <= reach;
     };
+    // downward slash: a box under the hero's feet
+    const below = (x: number, top: number) => Math.abs(x - px) <= 40 && top >= pb.bottom - 24 && top <= pb.bottom + 56;
 
     for (const enemy of this.enemies) {
       if (!enemy.active || enemy.isDead) continue;
-      if (!inFront(enemy.x, ATTACK_REACH) || Math.abs(enemy.y - this.player.y) > 44) continue;
-      enemy.takeDamage(e.damage, e.facing, e.knock);
+      const eb = enemy.body as Phaser.Physics.Arcade.Body;
+      const hit = e.down ? below(enemy.x, eb.top) : inFront(enemy.x, ATTACK_REACH) && Math.abs(enemy.y - this.player.y) <= 44;
+      if (!hit) continue;
+      enemy.takeDamage(e.damage, e.down ? 0 : e.facing, e.knock);
       audio.sfx(e.step === 2 ? 'hit3' : e.step === 1 ? 'hit2' : 'hit1');
       if (enemy.isDead) audio.sfx('defeat', { volume: 0.7 });
       this.floatText(enemy.x, enemy.y - 30, String(e.damage), e.step === 2 ? '#ffb347' : '#fff6e6');
       landed = true;
+      if (e.down) pogo = true;
     }
 
     if (this.boss?.active && this.boss.isActive) {
-      if (inFront(this.boss.x, BOSS_ATTACK_REACH) && Math.abs(this.boss.y - this.player.y) <= 60) {
+      const bb = this.boss.body as Phaser.Physics.Arcade.Body;
+      const hit = e.down
+        ? Math.abs(this.boss.x - px) <= 50 && bb.top >= pb.bottom - 30 && bb.top <= pb.bottom + 60
+        : inFront(this.boss.x, BOSS_ATTACK_REACH) && Math.abs(this.boss.y - this.player.y) <= 60;
+      if (hit) {
         this.boss.takeDamage(e.damage, e.facing, e.step === 2);
         audio.sfx('boss-hit', { volume: e.step === 2 ? 1 : 0.7 });
         this.floatText(this.boss.x, this.boss.y - 50, String(e.damage), e.step === 2 ? '#ffb347' : '#fff6e6');
         landed = true;
+        if (e.down) pogo = true;
       }
     }
 
-    if (landed && e.step === 2) this.impact(90, 0.004);
+    // spikes can be pogoed too
+    if (e.down && !pogo && this.spikeSpans.some(([x0, x1]) => px >= x0 - 12 && px <= x1 + 12) && pb.bottom >= this.groundTop - 70) {
+      pogo = true;
+      audio.sfx('stomp', { volume: 0.6 });
+    }
+
+    if (pogo) this.player.pogo();
+    if (landed) {
+      this.player.gainFocus(1);
+      this.hitStop();
+      if (e.step === 2) this.impact(90, 0.004);
+    }
   }
 
   private impact(duration: number, intensity: number): void {
@@ -567,8 +631,105 @@ export class LevelScene extends Phaser.Scene {
     });
   }
 
+  private createSpikes(): void {
+    this.spikes = this.physics.add.staticGroup();
+    this.spikeSpans = [];
+    if (!this.textures.exists('pq-spikes')) {
+      const g = this.make.graphics({ x: 0, y: 0 }, false);
+      for (let i = 0; i < 4; i++) {
+        const x = i * 8;
+        g.fillStyle(0x1a0f0c).fillTriangle(x, 16, x + 4, 0, x + 8, 16);
+        g.fillStyle(0xb8b0c8).fillTriangle(x + 1, 16, x + 4, 3, x + 7, 16);
+        g.fillStyle(0xeee8f4).fillRect(x + 3, 5, 1, 7);
+      }
+      g.generateTexture('pq-spikes', 32, 16);
+      g.destroy();
+    }
+    for (const [c0, c1] of this.layout.spikes ?? []) {
+      const x0 = c0 * TILE;
+      const width = (c1 - c0 + 1) * TILE;
+      this.add.tileSprite(x0, this.groundTop - 16, width, 16, 'pq-spikes').setOrigin(0, 0).setDepth(1.6);
+      const zone = this.addSolid(this.spikes, x0 + 4, this.groundTop - 10, width - 8, 10);
+      void zone;
+      this.spikeSpans.push([x0, x0 + width]);
+    }
+    this.physics.add.overlap(this.player, this.spikes, () => this.hitSpikes());
+  }
+
+  /** Remember where the hero last stood safely, to put them back after spikes. */
+  private trackSafeGround(): void {
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+    if (!body.blocked.down || this.respawning) return;
+    const x = this.player.x;
+    if (this.spikeSpans.some(([x0, x1]) => x > x0 - 40 && x < x1 + 40)) return;
+    this.lastSafeX = x;
+  }
+
+  private hitSpikes(): void {
+    if (this.respawning || this.player.dead) return;
+    this.respawning = true;
+    // a hero still blinking from a hit loses no extra heart, but is sent back all the same
+    this.player.takeDamage(1, this.player.x);
+    this.impact(120, 0.004);
+    this.time.delayedCall(260, () => {
+      this.respawning = false;
+      if (this.player.dead) return;
+      const body = this.player.body as Phaser.Physics.Arcade.Body;
+      body.reset(this.lastSafeX, this.groundTop - 60);
+      this.cameras.main.flash(160, 20, 10, 10);
+    });
+  }
+
+  private shoot(boss: Boss, dir: 1 | -1): void {
+    if (!this.textures.exists('pq-orb')) {
+      const g = this.make.graphics({ x: 0, y: 0 }, false);
+      g.fillStyle(0x2a0f30).fillCircle(8, 8, 8);
+      g.fillStyle(0xc070ff).fillCircle(8, 8, 6);
+      g.fillStyle(0xffe0ff).fillCircle(6, 6, 2);
+      g.generateTexture('pq-orb', 16, 16);
+      g.destroy();
+    }
+    const orb = this.physics.add.image(boss.x + dir * 30, boss.y - 6, 'pq-orb').setDepth(3);
+    const body = orb.body as Phaser.Physics.Arcade.Body;
+    body.setAllowGravity(false);
+    body.setCircle(6, 2, 2);
+    orb.setVelocityX(dir * (this.hard ? 300 : 230));
+    orb.setData('until', this.time.now + 3000);
+    this.projectiles.push(orb);
+  }
+
+  private updateProjectiles(): void {
+    this.projectiles = this.projectiles.filter((orb) => {
+      if (!orb.active) return false;
+      orb.rotation += 0.2;
+      if (this.time.now > (orb.getData('until') as number)) {
+        orb.destroy();
+        return false;
+      }
+      if (this.physics.overlap(this.player, orb)) {
+        this.player.takeDamage(1, orb.x);
+        orb.destroy();
+        return false;
+      }
+      return true;
+    });
+  }
+
+  private slam(boss: Boss): void {
+    this.impact(200, 0.008);
+    audio.sfx('stomp', { vary: 0 });
+    // dust ring along the floor
+    for (const dir of [-1, 1]) {
+      const dust = this.add.rectangle(boss.x, this.groundTop - 4, 10, 8, 0xd8c8a8, 0.8).setDepth(3);
+      this.tweens.add({ targets: dust, x: boss.x + dir * SLAM_RADIUS, alpha: 0, scaleX: 3, duration: 380, onComplete: () => dust.destroy() });
+    }
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+    if (body.blocked.down && Math.abs(this.player.x - boss.x) <= SLAM_RADIUS) {
+      this.player.takeDamage(this.hard ? 2 : 1, boss.x);
+    }
+  }
+
   private handlePlayerDeath(): void {
-    this.heartHealth.playDeath();
     this.time.delayedCall(RESPAWN_DELAY_MS, () => {
       this.player.revive(this.checkpointX + 20, this.groundTop - 60);
       audio.sfx('respawn', { vary: 0 });
@@ -584,6 +745,8 @@ export class LevelScene extends Phaser.Scene {
     this.standOn(boss, this.groundTop);
     boss.onStrike = (b, reach, damage) => this.resolveStrike(b, reach, damage, 80);
     boss.onHealthChange = (hp, max) => this.updateBossHealthBar(hp, max);
+    boss.onSlam = (b) => this.slam(b);
+    boss.onShoot = (b, dir) => this.shoot(b, dir);
     boss.onPhaseChange = () => {
       audio.sfx('phase', { vary: 0 });
       this.impact(260, 0.006);
@@ -686,7 +849,9 @@ export class LevelScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(1000);
 
-    this.heartHealth = new HeartHealth(this, 16, 44);
+    this.hud = new HeartsHud(this, 16, 44);
+    this.player.setMaxHearts(this.hard ? HARD_HEARTS : STORY_HEARTS);
+    this.hud.setFocus(0, FOCUS_MAX);
 
     this.bossHealthBar = this.add
       .image(this.scale.width / 2, 30, healthBarKey(1))

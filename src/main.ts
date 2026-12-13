@@ -10,7 +10,8 @@ import { InteriorScene } from './scenes/InteriorScene';
 import { levelSelectMenu } from './ui/LevelSelectMenu';
 import { mountQuickLinks } from './ui/QuickLinks';
 import { titleScreen } from './ui/TitleScreen';
-import { creditsPanel, optionsPanel } from './ui/InfoPanels';
+import { creditsPanel, difficultyPanel, optionsPanel } from './ui/InfoPanels';
+import { getSettings } from './state/settings';
 import { applyDocumentLanguage } from './i18n';
 import { audio } from './audio';
 
@@ -38,7 +39,17 @@ const config: Phaser.Types.Core.GameConfig = {
 
 let game!: Phaser.Game;
 
+/** The first Play (or first chapter) asks Story or Hard once; Options can change it later. */
+function withDifficulty(run: () => void): void {
+  if (getSettings().difficulty) run();
+  else difficultyPanel.show(run, showTitle);
+}
+
 function startLevel(levelId: string): void {
+  if (levelId !== 'gallery' && levelId !== 'studio' && !getSettings().difficulty) {
+    withDifficulty(() => startLevel(levelId));
+    return;
+  }
   game.scene.stop('Title');
   game.scene.stop('Hub');
   if (levelId === 'gallery' || levelId === 'studio') {
@@ -60,7 +71,7 @@ export function showTitle(): void {
   if (!game.scene.isActive('Title')) game.scene.start('Title');
   audio.play('title');
   titleScreen.show({
-    onPlay: startHub,
+    onPlay: () => withDifficulty(startHub),
     onChapters: () => levelSelectMenu.show({ onSelectLevel: startLevel, onBack: showTitle }),
     onPortfolio: () => {
       window.location.href = 'portfolio.html';
