@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 export interface PauseMenuActions {
   onResume: () => void;
   onRestart: () => void;
@@ -16,11 +18,11 @@ export class PauseMenu {
     this.panel = document.createElement('div');
     this.panel.className = 'pq-panel';
     this.panel.innerHTML = `
-      <div class="pq-title">Paused</div>
+      <div class="pq-title">${t('pause.title')}</div>
       <div class="pq-btn-row" style="flex-direction: column;">
-        <button class="pq-btn" data-action="resume">Resume</button>
-        <button class="pq-btn pq-btn-secondary" data-action="restart">Restart Level</button>
-        <button class="pq-btn pq-btn-secondary" data-action="levels">Back to the village</button>
+        <button class="pq-btn" data-action="resume">${t('pause.resume')}</button>
+        <button class="pq-btn pq-btn-secondary" data-action="restart">${t('pause.restart')}</button>
+        <button class="pq-btn pq-btn-secondary" data-action="levels">${t('pause.village')}</button>
       </div>
     `;
 

@@ -30,5 +30,9 @@ export const CHARACTERS: CharacterDef[] = [
   { id: 'cyborg', name: 'Cyborg', folder: 'cyborg', filePrefix: 'Cyborg', frameSize: 48 },
 ];
 
-// TODO: replace with a real CharacterSelectScene (see plan milestone 8)
 export const DEFAULT_CHARACTER_ID = 'biker';
+
+/** The hero chosen in Options (falls back to the default). */
+export function selectedCharacter(heroId: string): CharacterDef {
+  return CHARACTERS.find((c) => c.id === heroId) ?? CHARACTERS.find((c) => c.id === DEFAULT_CHARACTER_ID)!;
+}

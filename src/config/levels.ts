@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 export interface LevelConfig {
   id: string;
   navLabel: string;
@@ -17,32 +19,32 @@ export interface LevelConfig {
 export const LEVELS: LevelConfig[] = [
   {
     id: 'home',
-    navLabel: 'About Me',
+    navLabel: t('ch.home'),
     tileset: 'seaport',
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
     bossId: 'bosses/1',
     lootContentKey: 'about',
     chapter: 1,
-    blurb: 'Who I am, where I come from and what drives me.',
+    blurb: t('ch.home.blurb'),
   },
   {
     id: 'experience',
-    navLabel: 'Experience',
+    navLabel: t('ch.experience'),
     tileset: 'industrial',
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
     bossId: 'bosses/2',
     lootContentKey: 'experience',
     chapter: 2,
-    blurb: 'Teaching, internships at SNRT and freelance design.',
+    blurb: t('ch.experience.blurb'),
   },
   {
     id: 'skills',
-    navLabel: 'Skills',
+    navLabel: t('ch.skills'),
     tileset: 'green-zone',
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
     bossId: 'bosses/3',
     lootContentKey: 'skills',
     chapter: 3,
-    blurb: 'The tools I use, and the projects that prove it.',
+    blurb: t('ch.skills.blurb'),
   },
 ];

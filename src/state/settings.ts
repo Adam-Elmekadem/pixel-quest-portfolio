@@ -7,6 +7,8 @@ export interface Settings {
   reducedMotion: boolean;
   /** player takes no damage, so every chapter can be explored calmly */
   assistMode: boolean;
+  /** character id from config/characters (until the custom avatar exists) */
+  hero: string;
 }
 
 const prefersReducedMotion =
@@ -17,6 +19,7 @@ const DEFAULTS: Settings = {
   sound: false,
   reducedMotion: Boolean(prefersReducedMotion),
   assistMode: false,
+  hero: 'biker',
 };
 
 let current: Settings = load();

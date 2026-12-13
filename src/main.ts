@@ -11,10 +11,11 @@ import { levelSelectMenu } from './ui/LevelSelectMenu';
 import { mountQuickLinks } from './ui/QuickLinks';
 import { titleScreen } from './ui/TitleScreen';
 import { creditsPanel, optionsPanel } from './ui/InfoPanels';
+import { applyDocumentLanguage } from './i18n';
 
 mountQuickLinks();
 
-const game = new Phaser.Game({
+const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'app',
   scale: {
@@ -32,7 +33,9 @@ const game = new Phaser.Game({
     },
   },
   scene: [BootScene, TitleScene, HubScene, LevelScene, InteriorScene],
-});
+};
+
+let game!: Phaser.Game;
 
 function startLevel(levelId: string): void {
   game.scene.stop('Title');
@@ -65,5 +68,9 @@ export function showTitle(): void {
   });
 }
 
-game.events.once('assetsReady', showTitle);
-game.events.on('pq:title', showTitle);
+// fonts first, so canvas text (Pixelify / Arabixel) never renders with a fallback
+void applyDocumentLanguage().then(() => {
+  game = new Phaser.Game(config);
+  game.events.once('assetsReady', showTitle);
+  game.events.on('pq:title', showTitle);
+});

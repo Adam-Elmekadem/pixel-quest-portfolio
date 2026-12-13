@@ -1,9 +1,13 @@
 import { EXPERIENCE, PROFILE, SKILLS, formatPeriod, projectTitle } from '../content';
 import type { DialogueLine } from '../ui/DialogueBox';
 import type { LevelConfig } from './levels';
+import { RTL, t } from '../i18n';
 
 /** Adam narrates his own story; the portrait shows his initials until the pixel avatar exists. */
 const NARRATOR = PROFILE.name.split(' ')[0];
+
+/** list separator: Arabic uses its own comma */
+const sep = RTL ? '، ' : ', ';
 
 function say(...texts: string[]): DialogueLine[] {
   return texts.map((text) => ({ speaker: NARRATOR, text }));
@@ -12,9 +16,9 @@ function say(...texts: string[]): DialogueLine[] {
 /** Lines shown the first time a chapter starts. */
 export function introFor(level: LevelConfig): DialogueLine[] {
   return say(
-    `Welcome to chapter ${level.chapter}: ${level.navLabel}. ${level.blurb}`,
-    'Walk up to a wooden sign and press E to read it. Arrows to move, Up to jump, Space to attack.',
-    'The treasure at the end holds the full summary. In a hurry? The CV button is always at the top right.',
+    t('intro.1', { n: level.chapter, name: level.navLabel, blurb: level.blurb }),
+    t('intro.2'),
+    t('intro.3'),
   );
 }
 
@@ -26,12 +30,12 @@ export function signsFor(level: LevelConfig): DialogueLine[][] {
         say(PROFILE.bio[0]),
         say(PROFILE.bio[1]),
         say(
-          `I speak ${PROFILE.languages.map((l) => `${l.name} (${l.level})`).join(', ')}.`,
+          t('sign.languages', { list: PROFILE.languages.map((l) => `${l.name} (${l.level})`).join(sep) }),
         ),
         say(
-          `Find me on GitHub and LinkedIn, or email me. ${PROFILE.stats
-            .map((s) => `${s.value} ${s.label.toLowerCase()}`)
-            .join(' · ')}.`,
+          t('sign.find', {
+            stats: PROFILE.stats.map((s) => `${s.value} ${s.label.toLowerCase()}`).join(' · '),
+          }),
         ),
       ];
     case 'experience':
@@ -44,7 +48,7 @@ export function signsFor(level: LevelConfig): DialogueLine[][] {
         const projects = [...new Set(g.items.flatMap((i) => i.usedIn))].map(projectTitle);
         return say(
           `${g.name}: ${names}.`,
-          ...(projects.length ? [`Where I used them: ${projects.join(', ')}.`] : []),
+          ...(projects.length ? [t('sign.usedIn', { list: projects.join(sep) })] : []),
         );
       });
   }

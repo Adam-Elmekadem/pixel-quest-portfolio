@@ -1,5 +1,6 @@
 import { DESIGNS, type DesignPiece, type Project } from '../content';
 import { isDesignFound } from '../state/designs';
+import { RTL, t } from '../i18n';
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -43,8 +44,8 @@ export class ExhibitPanel {
     this.onClose = onClose;
     this.pieces = [];
     const links = [
-      project.links.demo && `<a href="${project.links.demo}" target="_blank" rel="noopener noreferrer">Live demo</a>`,
-      project.links.repo && `<a href="${project.links.repo}" target="_blank" rel="noopener noreferrer">Source code</a>`,
+      project.links.demo && `<a href="${project.links.demo}" target="_blank" rel="noopener noreferrer">${t('exhibit.demo')}</a>`,
+      project.links.repo && `<a href="${project.links.repo}" target="_blank" rel="noopener noreferrer">${t('exhibit.code')}</a>`,
     ]
       .filter(Boolean)
       .join('');
@@ -54,8 +55,8 @@ export class ExhibitPanel {
       <p class="pq-exhibit-summary">${escapeHtml(project.summary)}</p>
       <ul class="pq-exhibit-list">${project.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>
       <div class="pq-tag-row">${project.stack.map((s) => `<span class="pq-tag">${escapeHtml(s)}</span>`).join('')}</div>
-      ${links ? `<div class="pq-links">${links}</div>` : '<p class="pq-exhibit-note">Private repository. Ask me for a walkthrough.</p>'}
-      <div class="pq-btn-row"><button class="pq-btn" data-action="close">Back to the hall</button></div>
+      ${links ? `<div class="pq-links">${links}</div>` : `<p class="pq-exhibit-note">${t('exhibit.private')}</p>`}
+      <div class="pq-btn-row"><button class="pq-btn" data-action="close">${t('exhibit.back')}</button></div>
     `;
     this.open();
   }
@@ -76,12 +77,12 @@ export class ExhibitPanel {
       <div class="pq-title">${escapeHtml(collectionTitle(piece.collection))}</div>
       <figure class="pq-design-figure">
         <img src="${piece.full}" alt="${escapeHtml(piece.title)}" />
-        <figcaption>${escapeHtml(piece.title)}${piece.treasure ? ' <span class="pq-tag pq-tag-gold">Design treasure</span>' : ''}</figcaption>
+        <figcaption>${escapeHtml(piece.title)}${piece.treasure ? ` <span class="pq-tag pq-tag-gold">${t('exhibit.treasure')}</span>` : ''}</figcaption>
       </figure>
       <div class="pq-btn-row">
-        ${many ? '<button class="pq-btn pq-btn-secondary" data-action="prev">‹ Prev</button>' : ''}
-        <button class="pq-btn" data-action="close">Back to the hall</button>
-        ${many ? '<button class="pq-btn pq-btn-secondary" data-action="next">Next ›</button>' : ''}
+        ${many ? `<button class="pq-btn pq-btn-secondary" data-action="prev">${t('exhibit.prev')}</button>` : ''}
+        <button class="pq-btn" data-action="close">${t('exhibit.back')}</button>
+        ${many ? `<button class="pq-btn pq-btn-secondary" data-action="next">${t('exhibit.next')}</button>` : ''}
       </div>
     `;
     this.panel.querySelector('[data-action="prev"]')?.addEventListener('click', () => this.step(-1));
@@ -118,10 +119,10 @@ export class ExhibitPanel {
       this.hide();
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      this.step(1);
+      this.step(RTL ? -1 : 1);
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      this.step(-1);
+      this.step(RTL ? 1 : -1);
     }
   };
 }

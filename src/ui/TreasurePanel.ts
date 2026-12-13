@@ -5,6 +5,7 @@ import {
   type Profile,
   type Skills,
 } from '../content';
+import { t } from '../i18n';
 
 export type TreasureContent =
   | { type: 'about'; title: string; data: Profile }
@@ -38,7 +39,7 @@ function renderSkills(content: Skills): string {
       const items = group.items
         .map((item) => {
           const used = item.usedIn.map(projectTitle).join(', ');
-          const title = used ? ` title="Used in ${used}"` : '';
+          const title = used ? ` title="${t('sign.usedIn', { list: used })}"` : '';
           return `<span class="pq-tag"${title}>${item.name}${used ? ` <small>· ${used}</small>` : ''}</span>`;
         })
         .join('');
@@ -60,9 +61,9 @@ function renderSkills(content: Skills): string {
   return `
     <div class="pq-tagline">${content.tagline}</div>
     ${groupsHtml}
-    ${softHtml('Interpersonal', content.softSkills.interpersonal)}
-    ${softHtml('Leadership', content.softSkills.leadership)}
-    ${softHtml('Mindset', content.softSkills.mindset)}
+    ${softHtml(t('soft.interpersonal'), content.softSkills.interpersonal)}
+    ${softHtml(t('soft.leadership'), content.softSkills.leadership)}
+    ${softHtml(t('soft.mindset'), content.softSkills.mindset)}
   `;
 }
 
@@ -116,10 +117,10 @@ export class TreasurePanel {
           : renderExperience(content.data);
 
     this.panel.innerHTML = `
-      <div class="pq-title">Treasure found — ${content.title}</div>
+      <div class="pq-title">${t('treasure.found', { title: content.title })}</div>
       ${body}
       <div class="pq-btn-row">
-        <button class="pq-btn" data-action="close">Continue</button>
+        <button class="pq-btn" data-action="close">${t('treasure.continue')}</button>
       </div>
     `;
 

@@ -1,4 +1,5 @@
 import { LEVELS } from './levels';
+import { t } from '../i18n';
 
 /**
  * The village hub: one building per chapter, walked through from left to right.
@@ -38,8 +39,8 @@ HUB_BUILDINGS.push(
   {
     key: 'house-gallery',
     chapter: 4,
-    name: 'The Gallery',
-    blurb: 'EasyMouse, Vibera, OFFCHAT, Showcase and more.',
+    name: t('ch.gallery'),
+    blurb: t('ch.gallery.blurb'),
     interior: 'gallery',
     x: 1720,
     scale: 0.8,
@@ -47,8 +48,8 @@ HUB_BUILDINGS.push(
   {
     key: 'house-design',
     chapter: 5,
-    name: 'Design Studio',
-    blurb: 'Brand identities, football kits and match-day posters.',
+    name: t('ch.studio'),
+    blurb: t('ch.studio.blurb'),
     interior: 'studio',
     x: 2120,
     scale: 0.85,
@@ -56,8 +57,8 @@ HUB_BUILDINGS.push(
   {
     key: 'house-contact',
     chapter: 6,
-    name: 'Contact',
-    blurb: "Let's work together.",
+    name: t('ch.contact'),
+    blurb: t('ch.contact.blurb'),
     special: 'contact',
     x: 2600,
     scale: 0.75,

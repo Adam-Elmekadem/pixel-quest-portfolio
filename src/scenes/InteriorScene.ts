@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from '../config/characters';
+import { selectedCharacter } from '../config/characters';
+import { getSettings } from '../state/settings';
 import { DESIGNS, PROFILE, PROJECTS, type DesignPiece, type Project } from '../content';
 import { Player } from '../entities/Player';
 import { placeDesignTreasures } from '../entities/DesignTreasures';
@@ -7,10 +8,11 @@ import { getFoundDesigns, isDesignFound, TREASURE_TOTAL } from '../state/designs
 import { dialogueBox, type DialogueLine } from '../ui/DialogueBox';
 import { exhibitPanel } from '../ui/ExhibitPanel';
 import { treasureCounter } from '../ui/TreasureCounter';
+import { bidi, PIXEL_FONT, t } from '../i18n';
+import type { StringKey } from '../i18n/strings';
 
 export type InteriorKind = 'gallery' | 'studio';
 
-const PIXEL_FONT = 'Pixelify Sans, monospace';
 const FLOOR_PX = 64;
 const DOOR_X = 70;
 const INTERACT_RANGE = 40;
@@ -19,19 +21,13 @@ const NARRATOR = PROFILE.name.split(' ')[0];
 const META: Record<InteriorKind, { chapter: number; name: string; intro: string[] }> = {
   gallery: {
     chapter: 4,
-    name: 'The Gallery',
-    intro: [
-      'Welcome to the Gallery. Each frame on the wall is a project I built.',
-      'Stand in front of a frame and press E to see what it does, the stack and the code. The door on the left leads back to the village.',
-    ],
+    name: t('ch.gallery'),
+    intro: [t('gallery.i1'), t('gallery.i2')],
   },
   studio: {
     chapter: 5,
-    name: 'Design Studio',
-    intro: [
-      'This is my Design Studio: brand identities, football kits, match-day posters and art.',
-      `Ten pieces are design treasures hidden around the village and the chapters. Frames with a "?" are still out there. Press E at a frame to look closer.`,
-    ],
+    name: t('ch.studio'),
+    intro: [t('studio.i1'), t('studio.i2')],
   },
 };
 
@@ -86,7 +82,7 @@ export class InteriorScene extends Phaser.Scene {
     if (this.kind === 'gallery') this.createProjectFrames();
     else this.createDesignFrames();
 
-    const character = CHARACTERS.find((c) => c.id === DEFAULT_CHARACTER_ID)!;
+    const character = selectedCharacter(getSettings().hero);
     this.player = new Player(this, data.x ?? DOOR_X + 60, this.floorY - 40, character);
     this.player.setDepth(10);
     const floor = this.add.rectangle(0, this.floorY + 4, this.hallWidth, FLOOR_PX, 0, 0).setOrigin(0);
@@ -103,7 +99,7 @@ export class InteriorScene extends Phaser.Scene {
 
     const meta = META[this.kind];
     this.add
-      .text(16, 16, `Chapter ${meta.chapter} · ${meta.name}`, {
+      .text(16, 16, bidi(t('ch.header', { n: meta.chapter, name: meta.name })), {
         fontFamily: PIXEL_FONT,
         fontSize: '18px',
         color: '#fff3dc',
@@ -168,7 +164,7 @@ export class InteriorScene extends Phaser.Scene {
       this.prompt.setVisible(false);
       return;
     }
-    this.prompt.setText(`E  ${near.verb}`).setPosition(near.x, near.y).setVisible(true);
+    this.prompt.setText(bidi(`E  ${t(`verb.${near.verb}` as StringKey)}`)).setPosition(near.x, near.y).setVisible(true);
   }
 
   private leave(): void {
@@ -215,7 +211,7 @@ export class InteriorScene extends Phaser.Scene {
     g.fillStyle(0x4a2c18).fillRect(DOOR_X - 1, this.floorY - 92, 2, 92);
     g.fillStyle(0xe8b04a).fillRect(DOOR_X + 14, this.floorY - 48, 5, 5);
     this.add
-      .text(DOOR_X, this.floorY - 104, 'Village', { fontFamily: PIXEL_FONT, fontSize: '13px', color: '#f2e2c0' })
+      .text(DOOR_X, this.floorY - 104, bidi(t('hall.door')), { fontFamily: PIXEL_FONT, fontSize: '13px', color: '#f2e2c0' })
       .setOrigin(0.5, 1)
       .setDepth(-4);
     this.spots.push({ x: DOOR_X, y: this.floorY - 120, verb: 'leave', run: () => this.leave() });
@@ -241,7 +237,7 @@ export class InteriorScene extends Phaser.Scene {
 
   private plaque(x: number, y: number, text: string, muted = false): void {
     this.add
-      .text(x, y, text, {
+      .text(x, y, bidi(text), {
         fontFamily: PIXEL_FONT,
         fontSize: '13px',
         color: muted ? '#7a6a58' : '#3a2717',
@@ -273,7 +269,7 @@ export class InteriorScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(3);
       this.add
-        .text(x, y - 22, `${project.year} · ${project.role}`, {
+        .text(x, y - 22, bidi(`${project.year} · ${project.role}`), {
           fontFamily: PIXEL_FONT,
           fontSize: '11px',
           color: '#6e5236',
@@ -292,7 +288,7 @@ export class InteriorScene extends Phaser.Scene {
         })
         .setOrigin(0.5, 0)
         .setDepth(3);
-      this.plaque(x, y + h / 2 + 18, project.featured ? 'Featured project' : 'Project');
+      this.plaque(x, y + h / 2 + 18, project.featured ? t('hall.featured') : t('hall.project'));
       this.spots.push({ x, y: this.floorY - 70, verb: 'view', run: () => this.showProject(project) });
       this.clickable(x, y, w, h, () => this.showProject(project));
     });
@@ -311,7 +307,7 @@ export class InteriorScene extends Phaser.Scene {
       const pieces = DESIGNS.pieces.filter((p) => p.collection === collection.id);
       // section sign
       this.add
-        .text(x, Math.max(44, this.floorY - 410), collection.title, {
+        .text(x, Math.max(44, this.floorY - 410), bidi(collection.title), {
           fontFamily: PIXEL_FONT,
           fontSize: '16px',
           color: '#fff3dc',
@@ -364,8 +360,8 @@ export class InteriorScene extends Phaser.Scene {
   private lockedMessage(): void {
     this.openDialogue(
       say(
-        `This frame is waiting for a design treasure. You have found ${getFoundDesigns().length} of ${TREASURE_TOTAL}.`,
-        'Look for small golden frames floating in the village, in each chapter and in the Gallery. Some need a jump.',
+        t('studio.locked1', { n: getFoundDesigns().length, total: TREASURE_TOTAL }),
+        t('studio.locked2'),
       ),
     );
   }

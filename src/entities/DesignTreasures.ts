@@ -4,6 +4,7 @@ import { TREASURE_SPOTS } from '../config/designTreasures';
 import { getFoundDesigns, isDesignFound, markDesignFound, TREASURE_TOTAL } from '../state/designs';
 import { getSettings } from '../state/settings';
 import { toast } from '../ui/ExhibitPanel';
+import { t } from '../i18n';
 
 const TEXTURE = 'pq-design-treasure';
 const PICKUP_RANGE = 30;
@@ -71,7 +72,7 @@ export function placeDesignTreasures(
       if (markDesignFound(id)) {
         const piece = DESIGNS.pieces.find((p) => p.id === id);
         const count = getFoundDesigns().length;
-        toast(`Design treasure found! <b>${count}/${TREASURE_TOTAL}</b> · ${piece?.title ?? ''}<br><small>See it in the Design Studio.</small>`);
+        toast(t('toast.found', { n: count, total: TREASURE_TOTAL, title: piece?.title ?? '' }));
       }
     }
   };

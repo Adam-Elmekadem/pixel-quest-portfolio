@@ -1,4 +1,5 @@
 import { PROFILE } from '../content';
+import { LANG, LANGS, setLang, t, type Lang } from '../i18n';
 
 export interface TitleActions {
   onPlay: () => void;
@@ -27,20 +28,26 @@ export class TitleScreen {
       <div class="pq-logo-ribbon">${PROFILE.name} · ${PROFILE.title}</div>
       <nav aria-label="Main menu">
         <ul class="pq-main-menu">
-          <li><button data-action="play">Play</button></li>
-          <li><button data-action="chapters">Chapters</button></li>
-          <li><button data-action="portfolio">View portfolio (1 min)</button></li>
-          <li><button data-action="options">Options</button></li>
-          <li><button data-action="credits">Credits</button></li>
+          <li><button data-action="play">${t('menu.play')}</button></li>
+          <li><button data-action="chapters">${t('menu.chapters')}</button></li>
+          <li><button data-action="portfolio">${t('menu.portfolio')}</button></li>
+          <li><button data-action="options">${t('menu.options')}</button></li>
+          <li><button data-action="credits">${t('menu.credits')}</button></li>
         </ul>
       </nav>
       <div class="pq-title-footer">
-        <span>↑ ↓ choose · Enter select</span>
+        <span>${t('title.hint')}</span>
+        <span class="pq-lang-switch" role="group" aria-label="Language">${LANGS.map(
+          (l) => `<button data-lang="${l.id}" lang="${l.id}" aria-pressed="${l.id === LANG}">${l.id === 'ar' ? 'ع' : l.id.toUpperCase()}</button>`,
+        ).join('')}</span>
         <span>${PROFILE.location}</span>
       </div>
     `;
     document.body.appendChild(this.root);
 
+    this.root.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => setLang(btn.dataset.lang as Lang));
+    });
     this.buttons = Array.from(this.root.querySelectorAll<HTMLButtonElement>('.pq-main-menu button'));
     this.buttons.forEach((btn, i) => {
       btn.addEventListener('mouseenter', () => this.setActive(i));

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { TILESETS, type TilesetDef } from '../config/tilesets';
 import { LEVELS, type LevelConfig } from '../config/levels';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from '../config/characters';
+import { selectedCharacter } from '../config/characters';
+import { getSettings } from '../state/settings';
 import { Player } from '../entities/Player';
 import { Enemy } from '../entities/Enemy';
 import { getEnemiesByTier } from '../config/enemies';
@@ -27,6 +28,7 @@ import { dialogueBox, type DialogueLine } from '../ui/DialogueBox';
 import { introFor, signsFor } from '../config/signs';
 import { placeDesignTreasures } from '../entities/DesignTreasures';
 import { treasureCounter } from '../ui/TreasureCounter';
+import { bidi, PIXEL_FONT, t } from '../i18n';
 
 const MAP_COLS = 150;
 const MAP_ROWS = 28;
@@ -126,11 +128,11 @@ function generateEnemySpawns(
 function contentFor(level: LevelConfig): TreasureContent {
   switch (level.lootContentKey) {
     case 'about':
-      return { type: 'about', title: 'About Me', data: PROFILE };
+      return { type: 'about', title: t('ch.home'), data: PROFILE };
     case 'skills':
-      return { type: 'skills', title: 'Skills', data: SKILLS };
+      return { type: 'skills', title: t('ch.skills'), data: SKILLS };
     case 'experience':
-      return { type: 'experience', title: 'Experience', data: EXPERIENCE };
+      return { type: 'experience', title: t('ch.experience'), data: EXPERIENCE };
   }
 }
 
@@ -189,7 +191,7 @@ export class LevelScene extends Phaser.Scene {
     this.createTreasure(tileSize);
     this.createSigns(tileSize, mapWidthPx);
 
-    const character = CHARACTERS.find((c) => c.id === DEFAULT_CHARACTER_ID)!;
+    const character = selectedCharacter(getSettings().hero);
     this.player = new Player(this, tileSize * 2, tileSize * (GROUND_ROW - 4), character);
     this.player.setDepth(2);
     this.player.on('attack', () => this.handlePlayerAttack());
@@ -223,8 +225,8 @@ export class LevelScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
 
     this.add
-      .text(16, 16, `Chapter ${this.level.chapter} · ${this.level.navLabel}`, {
-        fontFamily: 'Pixelify Sans, monospace',
+      .text(16, 16, bidi(t('ch.header', { n: this.level.chapter, name: this.level.navLabel })), {
+        fontFamily: PIXEL_FONT,
         fontSize: '18px',
         color: '#fff6e6',
         stroke: '#2e1c12',
@@ -320,8 +322,8 @@ export class LevelScene extends Phaser.Scene {
     });
 
     this.signPrompt = this.add
-      .text(0, 0, 'E  read', {
-        fontFamily: 'Pixelify Sans, monospace',
+      .text(0, 0, bidi(`E  ${t('verb.read')}`), {
+        fontFamily: PIXEL_FONT,
         fontSize: '14px',
         color: '#3a2717',
         backgroundColor: '#f2e2c0',

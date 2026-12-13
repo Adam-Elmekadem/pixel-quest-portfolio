@@ -2,6 +2,7 @@ import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/600.css';
 import './portfolio.css';
 import { DESIGNS, EXPERIENCE, PROFILE, PROJECTS, SKILLS, formatPeriod, projectTitle } from '../content';
+import { LANG, LANGS, applyDocumentLanguage, setLang, t, type Lang } from '../i18n';
 
 /**
  * The recruiter page: everything in the game, readable in one minute, no playing required.
@@ -27,8 +28,8 @@ const experience = EXPERIENCE.timeline
 
 const projects = PROJECTS.map((p) => {
   const projectLinks = [
-    p.links.demo && `<a href="${esc(p.links.demo)}" target="_blank" rel="noopener noreferrer">Live demo</a>`,
-    p.links.repo && `<a href="${esc(p.links.repo)}" target="_blank" rel="noopener noreferrer">Code</a>`,
+    p.links.demo && `<a href="${esc(p.links.demo)}" target="_blank" rel="noopener noreferrer">${t('exhibit.demo')}</a>`,
+    p.links.repo && `<a href="${esc(p.links.repo)}" target="_blank" rel="noopener noreferrer">${t('pf.code')}</a>`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -51,7 +52,7 @@ const skills = SKILLS.groups
       <div class="tags">${g.items
         .map((i) => {
           const used = i.usedIn.map(projectTitle).join(', ');
-          return `<span class="tag"${used ? ` title="Used in ${esc(used)}"` : ''}>${esc(i.name)}</span>`;
+          return `<span class="tag"${used ? ` title="${esc(t('sign.usedIn', { list: used }))}"` : ''}>${esc(i.name)}</span>`;
         })
         .join('')}</div>
     </div>`,
@@ -84,38 +85,44 @@ document.getElementById('portfolio')!.innerHTML = `
       <div class="actions">
         <a class="btn" href="${esc(PROFILE.cv.href)}" download>${esc(PROFILE.cv.label)}</a>
         ${links}
-        <a class="btn btn-play" href="./">Play the game ▶</a>
+        <a class="btn btn-play" href="./">${t('pf.play')}</a>
       </div>
     </div>
   </header>
 
   <section>
-    <h2>About</h2>
+    <h2>${t('pf.about')}</h2>
     ${PROFILE.bio.map((p) => `<p>${esc(p)}</p>`).join('')}
-    <p class="languages"><strong>Languages:</strong> ${PROFILE.languages.map((l) => `${esc(l.name)} (${esc(l.level)})`).join(' · ')}</p>
+    <p class="languages"><strong>${t('pf.languages')}</strong> ${PROFILE.languages.map((l) => `${esc(l.name)} (${esc(l.level)})`).join(' · ')}</p>
   </section>
 
   <section>
-    <h2>Experience and education</h2>
+    <h2>${t('pf.experience')}</h2>
     <ol class="timeline">${experience}</ol>
   </section>
 
   <section>
-    <h2>Projects</h2>
+    <h2>${t('pf.projects')}</h2>
     <div class="grid">${projects}</div>
   </section>
 
   <section>
-    <h2>Skills</h2>
+    <h2>${t('pf.skills')}</h2>
     ${skills}
   </section>
 
   <section class="design">
-    <h2>Graphic design</h2>
+    <h2>${t('pf.design')}</h2>
     ${design}
   </section>
 
   <footer>
-    <p>This page is the quick version of <a href="./">Pixel Quest</a>, a 2D game built with Phaser and TypeScript.</p>
+    <p>${t('pf.footer', { link: '<a href="./">Pixel Quest</a>' })}</p>
+    <p class="lang-switch">${LANGS.map((l) => `<button data-lang="${l.id}" lang="${l.id}" aria-pressed="${l.id === LANG}">${l.label}</button>`).join('')}</p>
   </footer>
 `;
+
+void applyDocumentLanguage();
+document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((btn) => {
+  btn.addEventListener('click', () => setLang(btn.dataset.lang as Lang));
+});

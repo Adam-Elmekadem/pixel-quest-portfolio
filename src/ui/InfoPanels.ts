@@ -1,4 +1,6 @@
-import { getSettings, updateSettings, type Settings } from '../state/settings';
+import { getSettings, updateSettings } from '../state/settings';
+import { LANG, LANGS, setLang, t, type Lang } from '../i18n';
+import { CHARACTERS } from '../config/characters';
 
 /** A simple parchment panel used for Options and Credits. */
 class InfoPanel {
@@ -25,7 +27,7 @@ class InfoPanel {
   protected open(html: string, onClose?: () => void): void {
     this.onClose = onClose;
     this.panel.innerHTML = `${html}
-      <div class="pq-btn-row"><button class="pq-btn" data-action="close">Back</button></div>`;
+      <div class="pq-btn-row"><button class="pq-btn" data-action="close">${t('common.back')}</button></div>`;
     this.panel.querySelector('[data-action="close"]')!.addEventListener('click', () => this.hide());
     this.overlay.classList.add('pq-visible');
     this.panel.querySelector<HTMLElement>('button')?.focus();
@@ -40,44 +42,86 @@ class InfoPanel {
   }
 }
 
-const OPTIONS: Array<{ key: keyof Settings; label: string; hint: string }> = [
-  { key: 'sound', label: 'Music and sound', hint: 'Off by default.' },
-  { key: 'assistMode', label: 'Assist mode', hint: 'You take no damage. Explore every chapter calmly.' },
-  { key: 'reducedMotion', label: 'Reduced motion', hint: 'No background drift, no typewriter text.' },
+type ToggleKey = 'sound' | 'assistMode' | 'reducedMotion';
+const OPTIONS: Array<{ key: ToggleKey; label: string; hint: string }> = [
+  { key: 'sound', label: t('opt.sound'), hint: t('opt.sound.hint') },
+  { key: 'assistMode', label: t('opt.assist'), hint: t('opt.assist.hint') },
+  { key: 'reducedMotion', label: t('opt.motion'), hint: t('opt.motion.hint') },
 ];
 
+function languageRow(): string {
+  const buttons = LANGS.map(
+    (l) => `<button class="pq-choice" data-lang="${l.id}" aria-pressed="${l.id === LANG}" lang="${l.id}">${l.label}</button>`,
+  ).join('');
+  return `
+    <div class="pq-option">
+      <div><span class="pq-option-label">${t('opt.language')}</span><span class="pq-option-hint">${t('opt.language.hint')}</span></div>
+      <div class="pq-choices">${buttons}</div>
+    </div>`;
+}
+
+function heroRow(): string {
+  const current = getSettings().hero;
+  const buttons = CHARACTERS.map(
+    (c) => `<button class="pq-choice pq-hero" data-hero="${c.id}" aria-pressed="${c.id === current}" title="${c.name}">
+        <span class="pq-hero-sprite" style="background-image:url('assets/player/${c.folder}/${c.filePrefix}_idle.png')"></span>${c.name}
+      </button>`,
+  ).join('');
+  return `
+    <div class="pq-option">
+      <div><span class="pq-option-label">${t('opt.hero')}</span><span class="pq-option-hint">${t('opt.hero.hint')}</span></div>
+      <div class="pq-choices">${buttons}</div>
+    </div>`;
+}
+
 class OptionsPanel extends InfoPanel {
+  protected bindChoices(): void {
+    this.panel.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => setLang(btn.dataset.lang as Lang));
+    });
+    this.panel.querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        updateSettings({ hero: btn.dataset.hero! });
+        this.panel
+          .querySelectorAll<HTMLButtonElement>('[data-hero]')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
+  }
+
   show(onClose?: () => void): void {
     const settings = getSettings();
     const rows = OPTIONS.map(
       (o) => `
       <div class="pq-option">
         <div><span class="pq-option-label">${o.label}</span><span class="pq-option-hint">${o.hint}</span></div>
-        <button class="pq-toggle" data-key="${o.key}" aria-pressed="${settings[o.key]}">${settings[o.key] ? 'On' : 'Off'}</button>
+        <button class="pq-toggle" data-key="${o.key}" aria-pressed="${settings[o.key]}">${settings[o.key] ? t('common.on') : t('common.off')}</button>
       </div>`,
     ).join('');
-    this.open(`<div class="pq-title">Options</div>${rows}`, onClose);
+    this.open(`<div class="pq-title">${t('options.title')}</div>${languageRow()}${heroRow()}${rows}`, onClose);
+    this.bindChoices();
 
     this.panel.querySelectorAll<HTMLButtonElement>('.pq-toggle').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const key = btn.dataset.key as keyof Settings;
+        const key = btn.dataset.key as ToggleKey;
         const next = !getSettings()[key];
         updateSettings({ [key]: next });
         btn.setAttribute('aria-pressed', String(next));
-        btn.textContent = next ? 'On' : 'Off';
+        btn.textContent = next ? t('common.on') : t('common.off');
       });
     });
   }
 }
 
 const CREDITS = [
-  { what: 'Design, code and content', who: 'Adam Elmekadem', href: 'https://github.com/Adam-Elmekadem' },
-  { what: 'Game engine', who: 'Phaser 4 (MIT)', href: 'https://phaser.io' },
-  { what: 'Pixel font', who: 'Pixelify Sans by Stefie Justprince (SIL OFL 1.1)', href: 'https://fontsource.org/fonts/pixelify-sans' },
-  { what: 'Characters, enemies, bosses and tilesets', who: 'CraftPix.net free packs', href: 'https://craftpix.net/freebies/' },
-  { what: 'Village buildings, trees, sheep and villager', who: 'Tiny Swords by Pixel Frog', href: 'https://pixelfrog-assets.itch.io/tiny-swords' },
-  { what: 'Sunset forest background', who: 'Parallax Forest by ansimuz (CC0)', href: 'https://ansimuz.itch.io/parallax-forest' },
-  { what: 'Forest ground tiles and bushes', who: 'Woods Tileset by Karsiori (CC0)', href: 'https://karsiori.itch.io/woods-tileset-and-background' },
+  { what: t('credits.design'), who: 'Adam Elmekadem', href: 'https://github.com/Adam-Elmekadem' },
+  { what: t('credits.engine'), who: 'Phaser 4 (MIT)', href: 'https://phaser.io' },
+  { what: t('credits.font'), who: 'Pixelify Sans by Stefie Justprince (SIL OFL 1.1)', href: 'https://fontsource.org/fonts/pixelify-sans' },
+  { what: t('credits.font'), who: 'Arabixel Adventure by ArabianDev (CC BY 4.0)', href: 'https://arabiandev.itch.io/arabixel-adventure-font' },
+  { what: t('credits.chars'), who: 'CraftPix.net free packs', href: 'https://craftpix.net/freebies/' },
+  { what: t('credits.village'), who: 'Tiny Swords by Pixel Frog', href: 'https://pixelfrog-assets.itch.io/tiny-swords' },
+  { what: t('credits.forest'), who: 'Parallax Forest by ansimuz (CC0)', href: 'https://ansimuz.itch.io/parallax-forest' },
+  { what: t('credits.tiles'), who: 'Woods Tileset by Karsiori (CC0)', href: 'https://karsiori.itch.io/woods-tileset-and-background' },
 ];
 
 class CreditsPanel extends InfoPanel {
@@ -86,7 +130,7 @@ class CreditsPanel extends InfoPanel {
       (c) => `<div class="pq-option"><div><span class="pq-option-label">${c.what}</span>
         <span class="pq-option-hint"><a href="${c.href}" target="_blank" rel="noopener noreferrer">${c.who}</a></span></div></div>`,
     ).join('');
-    this.open(`<div class="pq-title">Credits</div>${rows}`, onClose);
+    this.open(`<div class="pq-title">${t('credits.title')}</div>${rows}`, onClose);
   }
 }
 

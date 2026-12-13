@@ -1,3 +1,10 @@
+@font-face {
+  font-family: 'Arabixel Adventure';
+  src: url('/fonts/arabixel-adventure.ttf') format('truetype');
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
 :root {
   --wood: #5a3720;
   --wood-dark: #2e1c12;
@@ -9,7 +16,7 @@
   --red-dark: #8e2f27;
   --teal: #2a7f7a;
   --leaf: #5f9e3a;
-  --pixel: 'Pixelify Sans', 'Courier New', monospace;
+  --pixel: 'Pixelify Sans', 'Arabixel Adventure', 'Courier New', monospace;
 }
 
 * {
@@ -268,4 +275,35 @@ footer {
   .design {
     display: none;
   }
+}
+
+.lang-switch {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lang-switch button {
+  font: inherit;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 2px solid var(--wood);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lang-switch button[aria-pressed='true'] {
+  background: var(--red);
+  border-color: var(--red-dark);
+  color: #fff;
+}
+
+[dir='rtl'] body {
+  font-family: 'Segoe UI', Tahoma, 'Noto Sans Arabic', system-ui, sans-serif;
+}
+
+[dir='rtl'] .bullets {
+  padding-left: 0;
+  padding-right: 20px;
 }

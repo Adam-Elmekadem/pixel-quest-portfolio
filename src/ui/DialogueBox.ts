@@ -1,4 +1,5 @@
 import { getSettings } from '../state/settings';
+import { t } from '../i18n';
 
 export interface DialogueLine {
   speaker: string;
@@ -45,7 +46,7 @@ export class DialogueBox {
         <div class="pq-speaker"></div>
         <div class="pq-line"></div>
         <div class="pq-dialogue-hint">
-          <span>E / Enter: next &nbsp;·&nbsp; Esc: skip</span>
+          <span>${t('dialogue.hint')}</span>
           <span class="pq-next" aria-hidden="true">▼</span>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from '../config/characters';
+import { selectedCharacter } from '../config/characters';
 import {
   HUB_ASSET_DIR,
   HUB_BUILDINGS,
@@ -10,14 +10,15 @@ import {
   type HubBuilding,
 } from '../config/hub';
 import { Player } from '../entities/Player';
-import { PROFILE, PROJECTS } from '../content';
+import { PROFILE } from '../content';
 import { isCompleted } from '../state/progress';
 import { getSettings } from '../state/settings';
 import { dialogueBox, type DialogueLine } from '../ui/DialogueBox';
 import { placeDesignTreasures } from '../entities/DesignTreasures';
 import { treasureCounter } from '../ui/TreasureCounter';
+import { bidi, PIXEL_FONT, t } from '../i18n';
+import type { StringKey } from '../i18n/strings';
 
-const PIXEL_FONT = 'Pixelify Sans, monospace';
 const GROUND_DEPTH_PX = 64;
 const INTERACT_RANGE = 56;
 const VILLAGER_X = 250;
@@ -120,7 +121,7 @@ export class HubScene extends Phaser.Scene {
     this.createVillager();
     this.createFrontDecor();
 
-    const character = CHARACTERS.find((c) => c.id === DEFAULT_CHARACTER_ID)!;
+    const character = selectedCharacter(getSettings().hero);
     const from = data.from
       ? HUB_BUILDINGS.find((b) => b.levelId === data.from || b.interior === data.from)
       : undefined;
@@ -159,7 +160,7 @@ export class HubScene extends Phaser.Scene {
       .setVisible(false);
 
     this.add
-      .text(16, 16, 'The Village · walk right and press E at a door', {
+      .text(16, 16, bidi(t('hub.header')), {
         fontFamily: PIXEL_FONT,
         fontSize: '18px',
         color: '#fff3dc',
@@ -205,7 +206,7 @@ export class HubScene extends Phaser.Scene {
       this.prompt.setVisible(false);
       return;
     }
-    this.prompt.setText(`E  ${near.verb}`).setPosition(near.x, near.y).setVisible(true);
+    this.prompt.setText(bidi(`E  ${t(`verb.${near.verb}` as StringKey)}`)).setPosition(near.x, near.y).setVisible(true);
     if (Phaser.Input.Keyboard.JustDown(this.interactKey)) near.run();
   }
 
@@ -301,7 +302,7 @@ export class HubScene extends Phaser.Scene {
       const done = b.levelId && isCompleted(b.levelId) ? '  ✓' : '';
       const soon = !b.levelId && !b.special && !b.interior;
       this.add
-        .text(b.x, top + 8, `${b.chapter} · ${b.name}${done}`, {
+        .text(b.x, top + 8, bidi(`${b.chapter} · ${b.name}${done}`), {
           fontFamily: PIXEL_FONT,
           fontSize: '15px',
           color: soon ? '#7a6a58' : '#3a2717',
@@ -312,7 +313,7 @@ export class HubScene extends Phaser.Scene {
         .setDepth(7);
       if (soon) {
         this.add
-          .text(b.x, top + 10, 'coming soon', {
+          .text(b.x, top + 10, bidi(t('hub.soon')), {
             fontFamily: PIXEL_FONT,
             fontSize: '11px',
             color: '#fff3dc',
@@ -347,11 +348,11 @@ export class HubScene extends Phaser.Scene {
   }
 
   private villagerLines(): DialogueLine[] {
-    const speaker = 'Villager';
+    const speaker = t('hub.villager');
     return [
-      { speaker, text: `Welcome to ${PROFILE.name.split(' ')[0]}'s village! Every house here is a chapter of his story.` },
-      { speaker, text: 'Walk right with the arrow keys and press E at a door to step inside. Up jumps, Esc goes back to the title.' },
-      { speaker, text: 'No time to explore? The CV button at the top right has everything on one page.' },
+      { speaker, text: t('hub.v1', { name: PROFILE.name.split(' ')[0] }) },
+      { speaker, text: t('hub.v2') },
+      { speaker, text: t('hub.v3') },
     ];
   }
 
@@ -368,15 +369,7 @@ export class HubScene extends Phaser.Scene {
       this.openDialogue(this.contactLines());
       return;
     }
-    const narrator = PROFILE.name.split(' ')[0];
-    const lines: DialogueLine[] = [{ speaker: narrator, text: `Chapter ${b.chapter}, ${b.name}, is still being built. ${b.blurb}` }];
-    if (b.key === 'house-gallery') {
-      lines.push({
-        speaker: narrator,
-        text: `Inside soon: ${PROJECTS.map((p) => p.title).join(', ')}. For now they are on the "View portfolio" page.`,
-      });
-    }
-    this.openDialogue(lines);
+    // every building opens something; nothing else to do
   }
 
   private contactLines(): DialogueLine[] {
@@ -385,9 +378,9 @@ export class HubScene extends Phaser.Scene {
       .map((c) => `${c.label}: ${c.href.replace(/^mailto:/, '').replace(/^https?:\/\//, '')}`)
       .join('  ·  ');
     return [
-      { speaker: narrator, text: "You made it to the end of the village. I'm open to full-stack roles and freelance projects." },
+      { speaker: narrator, text: t('hub.c1') },
       { speaker: narrator, text: contact },
-      { speaker: narrator, text: 'The Contact button at the top right opens your email app, and CV downloads my one-page CV. Thanks for visiting!' },
+      { speaker: narrator, text: t('hub.c3') },
     ];
   }
 

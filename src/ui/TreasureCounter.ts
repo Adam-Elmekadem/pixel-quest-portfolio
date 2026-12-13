@@ -1,4 +1,5 @@
 import { getFoundDesigns, onDesignsChange, TREASURE_TOTAL } from '../state/designs';
+import { t } from '../i18n';
 
 /** "Designs 3/10" badge under the quick links while a game scene is running. */
 class TreasureCounter {
@@ -14,7 +15,7 @@ class TreasureCounter {
   }
 
   private render(): void {
-    this.el.textContent = `Designs ${getFoundDesigns().length}/${TREASURE_TOTAL}`;
+    this.el.textContent = t('counter.designs', { n: getFoundDesigns().length, total: TREASURE_TOTAL });
   }
 
   show(): void {

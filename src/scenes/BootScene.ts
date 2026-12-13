@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { TILESETS } from '../config/tilesets';
 import { LEVELS } from '../config/levels';
-import { CHARACTERS, DEFAULT_CHARACTER_ID } from '../config/characters';
+import { CHARACTERS } from '../config/characters';
 import { preloadCharacter } from '../entities/Player';
 import {
   backgroundLayersFor,
@@ -45,8 +45,8 @@ export class BootScene extends Phaser.Scene {
       }
     }
 
-    const defaultCharacter = CHARACTERS.find((c) => c.id === DEFAULT_CHARACTER_ID)!;
-    preloadCharacter(this, defaultCharacter);
+    // every hero is loaded so the Options hero picker switches instantly
+    for (const character of CHARACTERS) preloadCharacter(this, character);
 
     const tilesetIds = new Set(LEVELS.map((l) => l.tileset));
     for (const id of tilesetIds) {

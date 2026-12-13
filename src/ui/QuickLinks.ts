@@ -1,4 +1,5 @@
 import { PROFILE } from '../content';
+import { t } from '../i18n';
 
 /**
  * Always-visible links (top right) so a recruiter can grab the CV or get in touch
@@ -11,8 +12,8 @@ export function mountQuickLinks(): void {
 
   const email = PROFILE.contact.find((c) => c.href.startsWith('mailto:'));
   const links: Array<{ label: string; href: string; download?: boolean }> = [
-    { label: 'CV', href: PROFILE.cv.href, download: true },
-    ...(email ? [{ label: 'Contact', href: email.href }] : []),
+    { label: t('quick.cv'), href: PROFILE.cv.href, download: true },
+    ...(email ? [{ label: t('quick.contact'), href: email.href }] : []),
   ];
 
   nav.innerHTML = links
