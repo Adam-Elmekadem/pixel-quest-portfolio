@@ -15,6 +15,11 @@ const DASH_SPEED = 560;
 const DASH_MS = 150;
 const DASH_COOLDOWN_MS = 420;
 const POGO_BOUNCE = 360;
+const WALL_SLIDE_SPEED = 110;
+const WALL_JUMP_X = 250;
+const WALL_JUMP_Y = 430;
+/** after a wall jump, input can't steer back into the wall for this long */
+const WALL_JUMP_LOCK_MS = 170;
 
 const DASH_CODES = new Set(['ShiftLeft', 'ShiftRight', 'KeyX', 'KeyC']);
 const HEAL_CODES = new Set(['KeyF', 'KeyA']);
@@ -82,6 +87,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private healStartedAt = 0;
   private downSlash = false;
   private ghostAt = 0;
+  private wallJumpLockUntil = 0;
+  /** set by the level: is there a solid wall touching the hero on this side? */
+  wallCheck?: (side: -1 | 1) => boolean;
   private isDead = false;
   private invulnerableUntil = 0;
   private lockedUntil = 0;
@@ -400,9 +408,28 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       } else if (now - this.lastHitAt < COMBO_WINDOW_MS && !this.downSlash) this.comboQueued = true;
     }
 
+    // wall slide: falling against a wall while pushing into it slows the fall and refreshes air moves
+    const wall: -1 | 0 | 1 = onGround ? 0 : this.wallCheck?.(-1) ? -1 : this.wallCheck?.(1) ? 1 : 0;
+    const pushing = (wall === -1 && cursors.left.isDown) || (wall === 1 && cursors.right.isDown);
+    if (wall && pushing && body.velocity.y > WALL_SLIDE_SPEED) {
+      body.setVelocityY(WALL_SLIDE_SPEED);
+      this.canDoubleJump = true;
+      this.canAirDash = true;
+    }
+
     // jump / double jump work even mid-attack, which cancels the swing
     if (Phaser.Input.Keyboard.JustDown(cursors.up)) {
-      if (onGround) {
+      if (!onGround && wall) {
+        // wall jump: kick off away from the wall
+        body.setVelocity(-wall * WALL_JUMP_X, -WALL_JUMP_Y);
+        this.setFlipX(wall > 0);
+        this.wallJumpLockUntil = now + WALL_JUMP_LOCK_MS;
+        this.canDoubleJump = true;
+        this.canAirDash = true;
+        this.endCombo();
+        audio.sfx('jump', { volume: 0.5, vary: 0.12 });
+        this.play(this.animKey('jump'), true);
+      } else if (onGround) {
         body.setVelocityY(-JUMP_SPEED);
         audio.sfx('jump', { volume: 0.5 });
         this.endCombo();
@@ -422,8 +449,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
-    body.setVelocityX(dir * RUN_SPEED);
-    if (dir !== 0) this.setFlipX(dir < 0);
+    if (now >= this.wallJumpLockUntil) {
+      body.setVelocityX(dir * RUN_SPEED);
+      if (dir !== 0) this.setFlipX(dir < 0);
+    }
 
     const current = this.anims.currentAnim?.key;
     const doubleJumping = current === this.animKey('doublejump') && this.anims.isPlaying;

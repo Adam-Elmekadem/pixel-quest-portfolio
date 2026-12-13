@@ -99,7 +99,7 @@ const en = {
 
   // chapter signs
   'intro.1': 'Welcome to chapter {n}: {name}. {blurb}',
-  'intro.2': 'Press E at a wooden sign to read it. Arrows move, Up jumps (twice in the air), Space is a 3-hit combo, Down + Space in the air slashes downward to bounce off enemies and spikes. Shift dashes through danger. Hits fill the orb: hold F to heal a heart.',
+  'intro.2': 'Press E at a wooden sign to read it. Arrows move, Up jumps (twice in the air), Space is a 3-hit combo, Down + Space in the air slashes downward to bounce off enemies and spikes. Push against a wall to slide down it and press Up to wall-jump: zig-zag between two walls to climb. Pits cost a heart. Shift dashes through danger. Hits fill the orb: hold F to heal a heart.',
   'intro.3': 'The treasure at the end holds the full summary. In a hurry? The CV button is always at the top right.',
   'sign.languages': 'I speak {list}.',
   'sign.find': 'Find me on GitHub and LinkedIn, or email me. {stats}.',
@@ -235,7 +235,7 @@ const fr: Partial<Record<StringKey, string>> = {
   'quick.cv': 'CV',
   'quick.contact': 'Contact',
   'intro.1': 'Bienvenue dans le chapitre {n} : {name}. {blurb}',
-  'intro.2': 'Appuie sur E devant un panneau pour le lire. Flèches pour bouger, Haut pour sauter (deux fois en l’air), Espace pour un combo en 3 coups, Bas + Espace en l’air pour frapper vers le bas et rebondir sur les ennemis et les pics. Maj pour une ruée. Tes coups remplissent l’orbe : maintiens F pour regagner un cœur.',
+  'intro.2': 'Appuie sur E devant un panneau pour le lire. Flèches pour bouger, Haut pour sauter (deux fois en l’air), Espace pour un combo en 3 coups, Bas + Espace en l’air pour frapper vers le bas et rebondir sur les ennemis et les pics. Pousse contre un mur pour glisser et appuie sur Haut pour un saut mural : rebondis entre deux murs pour grimper. Les fosses coûtent un cœur. Maj pour une ruée. Tes coups remplissent l’orbe : maintiens F pour regagner un cœur.',
   'intro.3': 'Le trésor au bout contient le résumé complet. Pressé ? Le bouton CV est toujours en haut à droite.',
   'sign.languages': 'Je parle {list}.',
   'sign.find': 'Retrouve-moi sur GitHub et LinkedIn, ou écris-moi. {stats}.',
@@ -361,7 +361,7 @@ const ar: Partial<Record<StringKey, string>> = {
   'quick.cv': 'السيرة الذاتية',
   'quick.contact': 'تواصل',
   'intro.1': 'مرحبًا بك في الفصل {n}: {name}. {blurb}',
-  'intro.2': 'اضغط E أمام لافتة لقراءتها. الأسهم للحركة، والسهم العلوي للقفز (مرتين في الهواء)، والمسافة لسلسلة من 3 ضربات، والسهم السفلي مع المسافة في الهواء لضربة نحو الأسفل ترتد بها عن الأعداء والأشواك. Shift للاندفاع. ضرباتك تملأ الكرة: اضغط مطولًا على F لاستعادة قلب.',
+  'intro.2': 'اضغط E أمام لافتة لقراءتها. الأسهم للحركة، والسهم العلوي للقفز (مرتين في الهواء)، والمسافة لسلسلة من 3 ضربات، والسهم السفلي مع المسافة في الهواء لضربة نحو الأسفل ترتد بها عن الأعداء والأشواك. ادفع نحو جدار لتنزلق عليه واضغط السهم العلوي لتقفز منه: تنقّل بين جدارين لتتسلق. السقوط في الحفرة يكلّفك قلبًا. Shift للاندفاع. ضرباتك تملأ الكرة: اضغط مطولًا على F لاستعادة قلب.',
   'intro.3': 'الكنز في النهاية يحتوي على الملخص الكامل. مستعجل؟ زر السيرة الذاتية موجود دائمًا في الأعلى.',
   'sign.languages': 'أتحدث {list}.',
   'sign.find': 'تجدني على GitHub و LinkedIn، أو راسلني عبر البريد. {stats}.',

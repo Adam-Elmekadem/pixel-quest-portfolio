@@ -45,6 +45,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private aiState: EnemyState = 'patrol';
   private readonly patrolMinX: number;
   private readonly patrolMaxX: number;
+  private readonly bounds: [number, number];
   private patrolDir: 1 | -1 = 1;
   private lastAttackAt = 0;
   private stateUntil = 0;
@@ -59,13 +60,16 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     def: EnemyDef,
     tuning: CombatTuning,
     patrolRange: number = PATROL_RANGE,
+    /** world-x limits it never walks past (edges of its ledge, pits, spikes) */
+    bounds?: [number, number],
   ) {
     super(scene, x, y, textureKeyForEnemy(def, 'Idle'));
     this.def = def;
     this.tuning = tuning;
     this.health = def.health;
-    this.patrolMinX = x - patrolRange;
-    this.patrolMaxX = x + patrolRange;
+    this.bounds = bounds ?? [-Infinity, Infinity];
+    this.patrolMinX = Math.max(x - patrolRange, this.bounds[0]);
+    this.patrolMaxX = Math.min(x + patrolRange, this.bounds[1]);
 
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -173,8 +177,14 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (dist <= this.def.detectionRange && Math.abs(dx) > this.def.attackRange * 0.6) {
       this.aiState = 'chase';
       const dir = Math.sign(dx) as 1 | -1;
-      body.setVelocityX(dir * speed);
       this.setFlipX(dir < 0);
+      // never chase off its ledge or into a pit: wait at the edge instead
+      if ((dir < 0 && this.x <= this.bounds[0]) || (dir > 0 && this.x >= this.bounds[1])) {
+        body.setVelocityX(0);
+        this.play(this.animKey('Idle'), true);
+        return;
+      }
+      body.setVelocityX(dir * speed);
       this.play(this.animKey('Walk'), true);
       return;
     }

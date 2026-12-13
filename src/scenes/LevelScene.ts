@@ -90,6 +90,11 @@ export class LevelScene extends Phaser.Scene {
   private spikes!: Phaser.Physics.Arcade.StaticGroup;
   private spikeSpans: Array<[number, number]> = [];
   private lastSafeX = TILE * 3;
+  private lastSafeY = 0;
+  private solids: Phaser.Geom.Rectangle[] = [];
+  private pits!: Phaser.Physics.Arcade.StaticGroup;
+  /** world-x spans of pits and spike strips, where the hero is never 'safe' */
+  private hazardSpans: Array<[number, number]> = [];
   private respawning = false;
   private projectiles: Phaser.Physics.Arcade.Image[] = [];
   private bgLayers: BgLayer[] = [];
@@ -126,6 +131,9 @@ export class LevelScene extends Phaser.Scene {
     this.signs = [];
     this.interactPressed = false;
     this.checkpointX = TILE * 3;
+    this.hazardSpans = [];
+    this.solids = [];
+    this.lastSafeX = TILE * 3;
 
     this.worldWidth = this.layout.cols * TILE;
     this.worldHeight = Math.max(this.scale.height, MIN_WORLD_HEIGHT);
@@ -148,6 +156,8 @@ export class LevelScene extends Phaser.Scene {
     this.player.onFocusChange = (f, max) => this.hud?.setFocus(f, max);
     this.physics.add.collider(this.player, this.ground);
     this.physics.add.collider(this.player, this.platforms);
+    this.player.wallCheck = (side) => this.touchingWall(side);
+    this.lastSafeY = this.groundTop - 60;
 
     placeDesignTreasures(
       this,
@@ -260,22 +270,98 @@ export class LevelScene extends Phaser.Scene {
     return zone;
   }
 
+  /** Ground in segments (pits between them), plus solid blocks: walls, stairs and ledges. */
   private buildGround(): void {
     const g = this.env.ground;
     const fillHeight = this.worldHeight - this.groundTop - TILE;
-    if (g.kind === 'sheet') {
-      this.add.tileSprite(0, this.groundTop, this.worldWidth, TILE, g.key, g.top).setOrigin(0, 0).setDepth(1);
-      this.add
-        .tileSprite(0, this.groundTop + TILE, this.worldWidth, fillHeight, g.key, g.fill)
-        .setOrigin(0, 0)
-        .setDepth(1);
-    } else {
-      this.add.tileSprite(0, this.groundTop, this.worldWidth, TILE, g.top).setOrigin(0, 0).setDepth(1);
-      this.add.tileSprite(0, this.groundTop + TILE, this.worldWidth, fillHeight, g.fill).setOrigin(0, 0).setDepth(1);
+    this.ground = this.physics.add.staticGroup();
+    this.solids = [];
+
+    const strip = (x: number, y: number, w: number, h: number, top: boolean) => {
+      if (w <= 0 || h <= 0) return;
+      if (g.kind === 'sheet') this.add.tileSprite(x, y, w, h, g.key, top ? g.top : g.fill).setOrigin(0, 0).setDepth(1);
+      else this.add.tileSprite(x, y, w, h, top ? g.top : g.fill).setOrigin(0, 0).setDepth(1);
+    };
+    const solid = (x: number, y: number, w: number, h: number) => {
+      this.addSolid(this.ground, x, y, w, h);
+      this.solids.push(new Phaser.Geom.Rectangle(x, y, w, h));
+    };
+
+    // ground segments between the pits
+    const gaps = [...(this.layout.gaps ?? [])].sort((p, q) => p[0] - q[0]);
+    let start = 0;
+    const segments: Array<[number, number]> = [];
+    for (const [x0, x1] of gaps) {
+      if (x0 > start) segments.push([start, x0 - 1]);
+      start = x1 + 1;
+    }
+    if (start < this.layout.cols) segments.push([start, this.layout.cols - 1]);
+    for (const [c0, c1] of segments) {
+      const x = c0 * TILE;
+      const w = (c1 - c0 + 1) * TILE;
+      strip(x, this.groundTop, w, TILE, true);
+      strip(x, this.groundTop + TILE, w, fillHeight, false);
+      solid(x, this.groundTop, w, this.worldHeight - this.groundTop);
     }
 
-    this.ground = this.physics.add.staticGroup();
-    this.addSolid(this.ground, 0, this.groundTop, this.worldWidth, this.worldHeight - this.groundTop);
+    // pits: a dark drop with spikes at the bottom, and a sensor that sends the hero back
+    if (!this.textures.exists('pq-spikes')) this.makeSpikeTexture();
+    this.pits = this.physics.add.staticGroup();
+    for (const [x0, x1] of gaps) {
+      const x = x0 * TILE;
+      const w = (x1 - x0 + 1) * TILE;
+      this.add.rectangle(x, this.groundTop, w, this.worldHeight - this.groundTop, 0x0a0608, 0.92).setOrigin(0, 0).setDepth(1);
+      this.add.tileSprite(x, this.worldHeight - 16, w, 16, 'pq-spikes').setOrigin(0, 0).setDepth(1.1).setAlpha(0.8);
+      this.addSolid(this.pits, x, this.groundTop + 24, w, this.worldHeight - this.groundTop - 24);
+      this.hazardSpans.push([x, x + w]);
+    }
+
+    // solid blocks
+    for (const [x0, x1, h0, h1] of this.layout.blocks ?? []) {
+      const x = x0 * TILE;
+      const w = (x1 - x0 + 1) * TILE;
+      const top = this.groundTop - h1 * TILE;
+      const bottom = this.groundTop - h0 * TILE;
+      strip(x, top, w, TILE, true);
+      strip(x, top + TILE, w, bottom - top - TILE, false);
+      if (h0 > 0) this.add.rectangle(x, bottom - 4, w, 4, 0x000000, 0.35).setOrigin(0, 0).setDepth(1.05);
+      solid(x, top, w, bottom - top);
+    }
+  }
+
+  /** Surface height (tiles) under a column: the top of a block standing on the ground there, else 0. */
+  private surfaceAt(col: number): number {
+    let h = 0;
+    for (const [x0, x1, h0, h1] of this.layout.blocks ?? []) {
+      if (h0 === 0 && col >= x0 && col <= x1 + 0.99) h = Math.max(h, h1);
+    }
+    return h;
+  }
+
+  /** World-x span an enemy standing on this column can walk without dropping into a pit, onto spikes or off a block. */
+  private walkSpan(col: number, h: number): [number, number] {
+    const inSpan = (c: number, spans?: Array<[number, number]>) => (spans ?? []).some(([x0, x1]) => c >= x0 && c <= x1);
+    const ok = (c: number) => c >= 0 && c < this.layout.cols && this.surfaceAt(c) === h
+      && !inSpan(c, this.layout.gaps) && !inSpan(c, this.layout.spikes);
+    let l = col, r = col;
+    while (ok(l - 1)) l--;
+    while (ok(r + 1)) r++;
+    return [l * TILE + 14, (r + 1) * TILE - 14];
+  }
+
+  /** True when a column has open ground: no pit, spikes or low block nearby. */
+  private clearColumn(col: number): boolean {
+    const inside = (spans: Array<[number, number]> | undefined) =>
+      (spans ?? []).some(([x0, x1]) => col >= x0 - 1 && col <= x1 + 1);
+    if (inside(this.layout.gaps) || inside(this.layout.spikes)) return false;
+    return !(this.layout.blocks ?? []).some(([x0, x1, h0]) => h0 < 3 && col >= x0 - 1 && col <= x1 + 1);
+  }
+
+  /** Is a solid wall touching the hero's body on this side? */
+  private touchingWall(side: -1 | 1): boolean {
+    const b = this.player.body as Phaser.Physics.Arcade.Body;
+    const probe = new Phaser.Geom.Rectangle(side < 0 ? b.left - 6 : b.right, b.top + 6, 6, b.height - 12);
+    return this.solids.some((r) => Phaser.Geom.Intersects.RectangleToRectangle(probe, r));
   }
 
   /** Floating platforms are one-way: jump up through them, land on top. */
@@ -410,10 +496,9 @@ export class LevelScene extends Phaser.Scene {
     const step = allLines.length > 1 ? (endX - startX) / (allLines.length - 1) : 0;
 
     allLines.forEach((lines, i) => {
-      let x = startX + step * i;
-      for (const [c0, c1] of this.layout.spikes ?? []) {
-        if (x > c0 * TILE - TILE && x < (c1 + 2) * TILE) x = (c1 + 2.5) * TILE;
-      }
+      let col = Math.round((startX + step * i) / TILE);
+      while (!this.clearColumn(col) && col < this.layout.cols - 20) col++;
+      const x = col * TILE + TILE / 2;
       const sprite = this.add
         .image(x, this.groundTop, 'pq-sign')
         .setOrigin(0.5, 1)
@@ -488,17 +573,23 @@ export class LevelScene extends Phaser.Scene {
       const candidates = getEnemiesByTier(spot.tier).filter((e) => this.level.enemyIds.includes(e.id));
       if (candidates.length === 0) continue;
       const def = this.rnd.pick(candidates);
-      const h = spot.h ?? 0;
+      const h = spot.h ?? this.surfaceAt(spot.col);
       const x = spot.col * TILE;
       const y = this.groundTop - h * TILE - 40;
 
       let patrol = TILE * 3;
-      if (h > 0) {
+      let bounds: [number, number] | undefined;
+      if (spot.h) {
         const p = this.layout.platforms.find(([x0, x1, ph]) => ph === h && spot.col >= x0 && spot.col <= x1 + 1);
-        if (p) patrol = Math.max(TILE * 0.5, ((p[1] - p[0] + 1) / 2 - 0.75) * TILE);
+        if (p) {
+          patrol = Math.max(TILE * 0.5, ((p[1] - p[0] + 1) / 2 - 0.75) * TILE);
+          bounds = [p[0] * TILE + 12, (p[1] + 1) * TILE - 12];
+        }
+      } else {
+        bounds = this.walkSpan(Math.floor(spot.col), h);
       }
 
-      const enemy = new Enemy(this, x, y, def, this.tuning, patrol);
+      const enemy = new Enemy(this, x, y, def, this.tuning, patrol, bounds);
       enemy.setDepth(2);
       this.standOn(enemy, this.groundTop - h * TILE);
       enemy.onStrike = (e, reach, damage) => this.resolveStrike(e, reach, damage, 48);
@@ -631,20 +722,22 @@ export class LevelScene extends Phaser.Scene {
     });
   }
 
+  private makeSpikeTexture(): void {
+    const g = this.make.graphics({ x: 0, y: 0 }, false);
+    for (let i = 0; i < 4; i++) {
+      const x = i * 8;
+      g.fillStyle(0x1a0f0c).fillTriangle(x, 16, x + 4, 0, x + 8, 16);
+      g.fillStyle(0xb8b0c8).fillTriangle(x + 1, 16, x + 4, 3, x + 7, 16);
+      g.fillStyle(0xeee8f4).fillRect(x + 3, 5, 1, 7);
+    }
+    g.generateTexture('pq-spikes', 32, 16);
+    g.destroy();
+  }
+
   private createSpikes(): void {
     this.spikes = this.physics.add.staticGroup();
     this.spikeSpans = [];
-    if (!this.textures.exists('pq-spikes')) {
-      const g = this.make.graphics({ x: 0, y: 0 }, false);
-      for (let i = 0; i < 4; i++) {
-        const x = i * 8;
-        g.fillStyle(0x1a0f0c).fillTriangle(x, 16, x + 4, 0, x + 8, 16);
-        g.fillStyle(0xb8b0c8).fillTriangle(x + 1, 16, x + 4, 3, x + 7, 16);
-        g.fillStyle(0xeee8f4).fillRect(x + 3, 5, 1, 7);
-      }
-      g.generateTexture('pq-spikes', 32, 16);
-      g.destroy();
-    }
+    if (!this.textures.exists('pq-spikes')) this.makeSpikeTexture();
     for (const [c0, c1] of this.layout.spikes ?? []) {
       const x0 = c0 * TILE;
       const width = (c1 - c0 + 1) * TILE;
@@ -652,8 +745,10 @@ export class LevelScene extends Phaser.Scene {
       const zone = this.addSolid(this.spikes, x0 + 4, this.groundTop - 10, width - 8, 10);
       void zone;
       this.spikeSpans.push([x0, x0 + width]);
+      this.hazardSpans.push([x0, x0 + width]);
     }
     this.physics.add.overlap(this.player, this.spikes, () => this.hitSpikes());
+    this.physics.add.overlap(this.player, this.pits, () => this.hitSpikes());
   }
 
   /** Remember where the hero last stood safely, to put them back after spikes. */
@@ -661,8 +756,9 @@ export class LevelScene extends Phaser.Scene {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     if (!body.blocked.down || this.respawning) return;
     const x = this.player.x;
-    if (this.spikeSpans.some(([x0, x1]) => x > x0 - 40 && x < x1 + 40)) return;
+    if (this.hazardSpans.some(([x0, x1]) => x > x0 - 40 && x < x1 + 40)) return;
     this.lastSafeX = x;
+    this.lastSafeY = this.player.y;
   }
 
   private hitSpikes(): void {
@@ -675,7 +771,7 @@ export class LevelScene extends Phaser.Scene {
       this.respawning = false;
       if (this.player.dead) return;
       const body = this.player.body as Phaser.Physics.Arcade.Body;
-      body.reset(this.lastSafeX, this.groundTop - 60);
+      body.reset(this.lastSafeX, (this.lastSafeY || this.groundTop - 60) - 6);
       this.cameras.main.flash(160, 20, 10, 10);
     });
   }
