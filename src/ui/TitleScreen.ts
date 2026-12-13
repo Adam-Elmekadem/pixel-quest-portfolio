@@ -2,6 +2,7 @@ import { PROFILE } from '../content';
 
 export interface TitleActions {
   onPlay: () => void;
+  onChapters: () => void;
   onPortfolio: () => void;
   onOptions: () => void;
   onCredits: () => void;
@@ -27,6 +28,7 @@ export class TitleScreen {
       <nav aria-label="Main menu">
         <ul class="pq-main-menu">
           <li><button data-action="play">Play</button></li>
+          <li><button data-action="chapters">Chapters</button></li>
           <li><button data-action="portfolio">View portfolio (1 min)</button></li>
           <li><button data-action="options">Options</button></li>
           <li><button data-action="credits">Credits</button></li>
@@ -86,6 +88,10 @@ export class TitleScreen {
       case 'play':
         this.hide();
         this.actions.onPlay();
+        break;
+      case 'chapters':
+        this.hide();
+        this.actions.onChapters();
         break;
       case 'portfolio':
         this.actions.onPortfolio();

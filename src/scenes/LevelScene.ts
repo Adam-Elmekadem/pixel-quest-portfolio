@@ -23,7 +23,6 @@ import { PROFILE, SKILLS, EXPERIENCE } from '../content';
 import { markCompleted } from '../state/progress';
 import { treasurePanel, type TreasureContent } from '../ui/TreasurePanel';
 import { pauseMenu } from '../ui/PauseMenu';
-import { levelSelectMenu } from '../ui/LevelSelectMenu';
 import { dialogueBox, type DialogueLine } from '../ui/DialogueBox';
 import { introFor, signsFor } from '../config/signs';
 
@@ -349,8 +348,7 @@ export class LevelScene extends Phaser.Scene {
       },
       onLevelSelect: () => {
         this.scene.resume();
-        this.scene.stop();
-        levelSelectMenu.show((levelId) => this.scene.start('Level', { levelId }));
+        this.scene.start('Hub', { from: this.levelId });
       },
     });
   }
@@ -532,8 +530,7 @@ export class LevelScene extends Phaser.Scene {
       treasurePanel.show(contentFor(this.level), () => {
         markCompleted(this.levelId);
         this.scene.resume();
-        this.scene.stop();
-        levelSelectMenu.show((levelId) => this.scene.start('Level', { levelId }));
+        this.scene.start('Hub', { from: this.levelId });
       });
     });
   }

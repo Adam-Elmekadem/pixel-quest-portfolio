@@ -75,6 +75,9 @@ const CREDITS = [
   { what: 'Game engine', who: 'Phaser 4 (MIT)', href: 'https://phaser.io' },
   { what: 'Pixel font', who: 'Pixelify Sans by Stefie Justprince (SIL OFL 1.1)', href: 'https://fontsource.org/fonts/pixelify-sans' },
   { what: 'Characters, enemies, bosses and tilesets', who: 'CraftPix.net free packs', href: 'https://craftpix.net/freebies/' },
+  { what: 'Village buildings, trees, sheep and villager', who: 'Tiny Swords by Pixel Frog', href: 'https://pixelfrog-assets.itch.io/tiny-swords' },
+  { what: 'Sunset forest background', who: 'Parallax Forest by ansimuz (CC0)', href: 'https://ansimuz.itch.io/parallax-forest' },
+  { what: 'Forest ground tiles and bushes', who: 'Woods Tileset by Karsiori (CC0)', href: 'https://karsiori.itch.io/woods-tileset-and-background' },
 ];
 
 class CreditsPanel extends InfoPanel {

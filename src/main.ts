@@ -5,6 +5,7 @@ import './ui/ui.css';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
 import { LevelScene } from './scenes/LevelScene';
+import { HubScene } from './scenes/HubScene';
 import { levelSelectMenu } from './ui/LevelSelectMenu';
 import { mountQuickLinks } from './ui/QuickLinks';
 import { titleScreen } from './ui/TitleScreen';
@@ -29,19 +30,27 @@ const game = new Phaser.Game({
       debug: false,
     },
   },
-  scene: [BootScene, TitleScene, LevelScene],
+  scene: [BootScene, TitleScene, HubScene, LevelScene],
 });
 
 function startLevel(levelId: string): void {
   game.scene.stop('Title');
+  game.scene.stop('Hub');
   game.scene.start('Level', { levelId });
+}
+
+function startHub(): void {
+  game.scene.stop('Title');
+  game.scene.start('Hub');
 }
 
 export function showTitle(): void {
   game.scene.stop('Level');
+  game.scene.stop('Hub');
   if (!game.scene.isActive('Title')) game.scene.start('Title');
   titleScreen.show({
-    onPlay: () => levelSelectMenu.show({ onSelectLevel: startLevel, onBack: showTitle }),
+    onPlay: startHub,
+    onChapters: () => levelSelectMenu.show({ onSelectLevel: startLevel, onBack: showTitle }),
     onPortfolio: () => {
       window.location.href = 'portfolio.html';
     },
@@ -51,3 +60,4 @@ export function showTitle(): void {
 }
 
 game.events.once('assetsReady', showTitle);
+game.events.on('pq:title', showTitle);

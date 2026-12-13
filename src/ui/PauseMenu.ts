@@ -20,7 +20,7 @@ export class PauseMenu {
       <div class="pq-btn-row" style="flex-direction: column;">
         <button class="pq-btn" data-action="resume">Resume</button>
         <button class="pq-btn pq-btn-secondary" data-action="restart">Restart Level</button>
-        <button class="pq-btn pq-btn-secondary" data-action="levels">Level Select</button>
+        <button class="pq-btn pq-btn-secondary" data-action="levels">Back to the village</button>
       </div>
     `;
 
