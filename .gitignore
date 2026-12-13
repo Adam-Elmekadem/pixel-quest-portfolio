@@ -1,0 +1,8 @@
+node_modules/
+dist/
+assets-src/
+*.zip
+*.rar
+.DS_Store
+.env*
+.netlify/

@@ -1,0 +1,62 @@
+export interface BossDef {
+  id: string;
+  /** public/assets/bosses/<path> */
+  path: string;
+  frameSize: number;
+  /** source filename for the one-shot intro animation (packs don't share a common name here) */
+  introFile: string;
+  /** source filename for the primary attack animation */
+  attackFile: string;
+  health: number;
+  damage: number;
+  speed: number;
+  attackRange: number;
+  attackCooldownMs: number;
+}
+
+export const BOSS_ANIMATION_NAMES = ['Idle', 'Walk', 'Attack', 'Hurt', 'Death', 'Intro'] as const;
+
+export const BOSSES: BossDef[] = [
+  {
+    id: 'bosses/1',
+    path: '1',
+    frameSize: 72,
+    introFile: 'Out',
+    attackFile: 'Attack',
+    health: 260,
+    damage: 20,
+    speed: 45,
+    attackRange: 46,
+    attackCooldownMs: 1100,
+  },
+  {
+    id: 'bosses/2',
+    path: '2',
+    frameSize: 72,
+    introFile: 'Sneer',
+    attackFile: 'Attack1',
+    health: 300,
+    damage: 24,
+    speed: 50,
+    attackRange: 48,
+    attackCooldownMs: 1000,
+  },
+  {
+    id: 'bosses/3',
+    path: '3',
+    frameSize: 72,
+    introFile: 'Sneer',
+    attackFile: 'Attack1',
+    health: 340,
+    damage: 26,
+    speed: 55,
+    attackRange: 48,
+    attackCooldownMs: 950,
+  },
+];
+
+export function getBossDef(id: string): BossDef {
+  const def = BOSSES.find((b) => b.id === id);
+  if (!def) throw new Error(`Unknown boss id "${id}"`);
+  return def;
+}
