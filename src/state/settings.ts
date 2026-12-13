@@ -9,8 +9,10 @@ export interface Settings {
   assistMode: boolean;
   /** more enemies, harder hits, shorter telegraphs */
   challenge: boolean;
-  /** character id from config/characters (until the custom avatar exists) */
+  /** character id from config/characters (pixel Adam by default) */
   hero: string;
+  /** the visitor chose a hero themselves (keeps an explicit 'biker' choice) */
+  heroPicked?: boolean;
 }
 
 const prefersReducedMotion =
@@ -21,7 +23,7 @@ const DEFAULTS: Settings = {
   sound: false,
   reducedMotion: Boolean(prefersReducedMotion),
   assistMode: false,
-  hero: 'biker',
+  hero: 'adam',
   challenge: false,
 };
 
@@ -31,7 +33,11 @@ const listeners = new Set<(s: Settings) => void>();
 function load(): Settings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) } : { ...DEFAULTS };
+    if (!raw) return { ...DEFAULTS };
+    const saved = JSON.parse(raw) as Partial<Settings> & { heroPicked?: boolean };
+    // before pixel Adam existed, 'biker' was saved as the default; switch those visitors to Adam
+    if (saved.hero === 'biker' && !saved.heroPicked) delete saved.hero;
+    return { ...DEFAULTS, ...saved };
   } catch {
     return { ...DEFAULTS };
   }

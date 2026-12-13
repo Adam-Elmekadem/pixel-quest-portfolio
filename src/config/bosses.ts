@@ -3,6 +3,12 @@ export interface BossDef {
   /** public/assets/bosses/<path> */
   path: string;
   frameSize: number;
+  frameHeight?: number;
+  /** physics body in frame pixels; defaults to a box from the frame size */
+  body?: { w: number; h: number; x: number; y: number };
+  scale?: number;
+  /** ms from the start of the attack animation to the blow (default 200) */
+  hitDelayMs?: number;
   /** source filename for the one-shot intro animation (packs don't share a common name here) */
   introFile: string;
   /** source filename for the primary attack animation */
@@ -52,6 +58,23 @@ export const BOSSES: BossDef[] = [
     speed: 55,
     attackRange: 48,
     attackCooldownMs: 950,
+  },
+  // Shadow Samurai: Martial Hero by LuizMelo (CC0), recoloured into a shadow with an ember blade
+  {
+    id: 'bosses/shadow',
+    path: 'shadow',
+    frameSize: 190,
+    frameHeight: 72,
+    body: { w: 34, h: 50, x: 78, y: 22 },
+    scale: 1.35,
+    introFile: 'Intro',
+    attackFile: 'Attack',
+    hitDelayMs: 380,
+    health: 340,
+    damage: 26,
+    speed: 70,
+    attackRange: 80,
+    attackCooldownMs: 1050,
   },
 ];
 

@@ -66,7 +66,7 @@ function heroRow(): string {
   const current = getSettings().hero;
   const buttons = CHARACTERS.map(
     (c) => `<button class="pq-choice pq-hero" data-hero="${c.id}" aria-pressed="${c.id === current}" title="${c.name}">
-        <span class="pq-hero-sprite" style="background-image:url('assets/player/${c.folder}/${c.filePrefix}_idle.png')"></span>${c.name}
+        <span class="pq-hero-sprite${c.preview ? ' pq-hero-portrait' : ''}" style="background-image:url('${c.preview ?? `assets/player/${c.folder}/${c.filePrefix}_idle.png`}')"></span>${c.name}
       </button>`,
   ).join('');
   return `
@@ -83,7 +83,7 @@ class OptionsPanel extends InfoPanel {
     });
     this.panel.querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        updateSettings({ hero: btn.dataset.hero! });
+        updateSettings({ hero: btn.dataset.hero!, heroPicked: true });
         this.panel
           .querySelectorAll<HTMLButtonElement>('[data-hero]')
           .forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
@@ -125,6 +125,8 @@ const CREDITS = [
   { what: t('credits.village'), who: 'Tiny Swords by Pixel Frog', href: 'https://pixelfrog-assets.itch.io/tiny-swords' },
   { what: t('credits.forest'), who: 'Parallax Forest by ansimuz (CC0)', href: 'https://ansimuz.itch.io/parallax-forest' },
   { what: t('credits.tiles'), who: 'Woods Tileset by Karsiori (CC0)', href: 'https://karsiori.itch.io/woods-tileset-and-background' },
+  { what: t('credits.avatar'), who: 'Ozzbit Games (free hero template)', href: 'https://ozzbit-games.itch.io' },
+  { what: t('credits.shadow'), who: 'Martial Hero by LuizMelo (CC0)', href: 'https://luizmelo.itch.io/martial-hero' },
   { what: t('credits.music'), who: 'Music Loop Bundle by Abstraction (CC0)', href: 'https://tallbeard.itch.io/music-loop-bundle' },
   { what: t('credits.sfx'), who: 'Impact and Interface Sounds by Kenney (CC0)', href: 'https://kenney.nl/assets/category:Audio' },
 ];

@@ -730,6 +730,10 @@
   image-rendering: pixelated;
 }
 
+.pq-hero-portrait {
+  background-size: contain;
+}
+
 /* ---------- right-to-left (Arabic) ---------- */
 [dir='rtl'] .pq-choices {
   justify-content: flex-start;

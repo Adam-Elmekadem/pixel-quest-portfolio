@@ -62,6 +62,8 @@ const en = {
   'credits.tiles': 'Forest ground tiles and bushes',
   'credits.music': 'Music',
   'credits.sfx': 'Sound effects',
+  'credits.avatar': 'Pixel Adam (base hero template)',
+  'credits.shadow': 'Shadow Samurai boss (recoloured Martial Hero)',
 
   // pause
   'pause.title': 'Paused',
@@ -198,6 +200,8 @@ const fr: Partial<Record<StringKey, string>> = {
   'credits.tiles': 'Sol et buissons de la forêt',
   'credits.music': 'Musique',
   'credits.sfx': 'Effets sonores',
+  'credits.avatar': 'Adam en pixel (modèle de héros de base)',
+  'credits.shadow': 'Boss Samouraï de l’ombre (Martial Hero recoloré)',
   'pause.title': 'Pause',
   'pause.resume': 'Reprendre',
   'pause.restart': 'Recommencer le chapitre',
@@ -316,6 +320,8 @@ const ar: Partial<Record<StringKey, string>> = {
   'credits.tiles': 'أرضية الغابة والشجيرات',
   'credits.music': 'الموسيقى',
   'credits.sfx': 'المؤثرات الصوتية',
+  'credits.avatar': 'أدم بأسلوب البكسل (قالب البطل الأساسي)',
+  'credits.shadow': 'زعيم ساموراي الظل (Martial Hero بألوان جديدة)',
   'pause.title': 'إيقاف مؤقت',
   'pause.resume': 'متابعة',
   'pause.restart': 'إعادة الفصل',

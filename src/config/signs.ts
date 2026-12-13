@@ -5,12 +5,13 @@ import { RTL, t } from '../i18n';
 
 /** Adam narrates his own story; the portrait shows his initials until the pixel avatar exists. */
 const NARRATOR = PROFILE.name.split(' ')[0];
+const NARRATOR_PORTRAIT = 'assets/player/adam/portrait.png';
 
 /** list separator: Arabic uses its own comma */
 const sep = RTL ? '، ' : ', ';
 
 function say(...texts: string[]): DialogueLine[] {
-  return texts.map((text) => ({ speaker: NARRATOR, text }));
+  return texts.map((text) => ({ speaker: NARRATOR, text, portrait: NARRATOR_PORTRAIT }));
 }
 
 /** Lines shown the first time a chapter starts. */

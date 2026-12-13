@@ -487,8 +487,9 @@ export class LevelScene extends Phaser.Scene {
   /** Moves a sprite so its physics body starts just above `surfaceY` (big sprites would spawn inside the ground). */
   private standOn(sprite: Phaser.Physics.Arcade.Sprite, surfaceY: number): void {
     const body = sprite.body as Phaser.Physics.Arcade.Body;
-    // body offset is measured from the sprite's top-left; the body hasn't synced yet on the spawn frame
-    const bodyBottomOffset = body.offset.y + body.height - sprite.displayOriginY * sprite.scaleY;
+    // sync the body to the sprite first: on the spawn frame it still has its pre-scale bounds
+    body.updateFromGameObject();
+    const bodyBottomOffset = body.bottom - sprite.y;
     body.reset(sprite.x, surfaceY - bodyBottomOffset - 2);
   }
 

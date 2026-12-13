@@ -43,7 +43,7 @@ export const LEVELS: LevelConfig[] = [
     navLabel: t('ch.skills'),
     tileset: 'night-woods',
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
-    bossId: 'bosses/3',
+    bossId: 'bosses/shadow',
     lootContentKey: 'skills',
     chapter: 3,
     blurb: t('ch.skills.blurb'),

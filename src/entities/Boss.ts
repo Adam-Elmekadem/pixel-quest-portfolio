@@ -22,7 +22,7 @@ export function preloadBoss(scene: Phaser.Scene, def: BossDef): void {
     scene.load.spritesheet(
       textureKeyForBoss(def, anim),
       `assets/bosses/${def.path}/${sourceFileFor(def, anim)}.png`,
-      { frameWidth: def.frameSize, frameHeight: def.frameSize },
+      { frameWidth: def.frameSize, frameHeight: def.frameHeight ?? def.frameSize },
     );
   }
 }
@@ -59,8 +59,14 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setCollideWorldBounds(true);
-    this.body!.setSize(this.width * 0.55, this.height * 0.8);
-    this.body!.setOffset(this.width * 0.22, this.height * 0.2);
+    if (def.scale) this.setScale(def.scale);
+    if (def.body) {
+      this.body!.setSize(def.body.w, def.body.h);
+      this.body!.setOffset(def.body.x, def.body.y);
+    } else {
+      this.body!.setSize(this.width * 0.55, this.height * 0.8);
+      this.body!.setOffset(this.width * 0.22, this.height * 0.2);
+    }
     // can't be shoved by the player, but still lands on the (static) ground
     (this.body as Phaser.Physics.Arcade.Body).pushable = false;
 
@@ -245,7 +251,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.lastAttackAt = this.scene.time.now;
     this.stateUntil = this.scene.time.now + 600;
     this.play(this.animKey('Attack'), true);
-    this.scene.time.delayedCall(200, () => {
+    this.scene.time.delayedCall(this.def.hitDelayMs ?? 200, () => {
       if (this.aiState === 'attack') {
         this.onStrike?.(this, this.def.attackRange + 14, Math.round(this.def.damage * this.tuning.damageScale));
       }

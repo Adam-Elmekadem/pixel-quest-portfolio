@@ -35,7 +35,7 @@ export function preloadCharacter(scene: Phaser.Scene, character: CharacterDef): 
     const path = `assets/player/${character.folder}/${character.filePrefix}_${anim}.png`;
     scene.load.spritesheet(textureKeyFor(character, anim), path, {
       frameWidth: character.frameSize,
-      frameHeight: character.frameSize,
+      frameHeight: character.frameHeight ?? character.frameSize,
     });
   }
 }
@@ -74,8 +74,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     scene.physics.add.existing(this);
 
     this.setCollideWorldBounds(true);
-    this.body!.setSize(this.width * 0.4, this.height * 0.85);
-    this.body!.setOffset(this.width * 0.3, this.height * 0.15);
+    if (character.scale) this.setScale(character.scale);
+    const box = character.body;
+    if (box) {
+      this.body!.setSize(box.w, box.h);
+      this.body!.setOffset(box.x, box.y);
+    } else {
+      this.body!.setSize(this.width * 0.4, this.height * 0.85);
+      this.body!.setOffset(this.width * 0.3, this.height * 0.15);
+    }
 
     this.createAnimations();
     this.play(this.animKey('idle'));
