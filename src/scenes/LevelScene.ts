@@ -25,6 +25,8 @@ import { treasurePanel, type TreasureContent } from '../ui/TreasurePanel';
 import { pauseMenu } from '../ui/PauseMenu';
 import { dialogueBox, type DialogueLine } from '../ui/DialogueBox';
 import { introFor, signsFor } from '../config/signs';
+import { placeDesignTreasures } from '../entities/DesignTreasures';
+import { treasureCounter } from '../ui/TreasureCounter';
 
 const MAP_COLS = 150;
 const MAP_ROWS = 28;
@@ -196,6 +198,18 @@ export class LevelScene extends Phaser.Scene {
 
     this.physics.add.collider(this.player, groundCollider);
 
+    // two design treasures per chapter, floating a jump above the ground
+    placeDesignTreasures(
+      this,
+      this.level.id,
+      [
+        { x: tileSize * 34, y: tileSize * GROUND_ROW - 78 },
+        { x: tileSize * 98, y: tileSize * GROUND_ROW - 78 },
+      ],
+      () => this.player,
+    );
+    treasureCounter.show();
+
     this.spawnEnemies(
       generateEnemySpawns(MAP_COLS, GROUND_ROW, platforms),
       this.level.enemyIds,
@@ -246,7 +260,10 @@ export class LevelScene extends Phaser.Scene {
     }
 
     this.scale.on('resize', this.handleResize, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.handleResize, this));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.handleResize, this);
+      treasureCounter.hide();
+    });
   }
 
   update(): void {

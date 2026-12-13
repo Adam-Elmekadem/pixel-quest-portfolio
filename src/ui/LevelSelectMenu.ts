@@ -1,12 +1,12 @@
 import { LEVELS } from '../config/levels';
 import { isCompleted } from '../state/progress';
 
-/** Chapters still being built; shown so visitors see what is coming. */
-const UPCOMING = [
-  { chapter: 4, name: 'The Gallery', blurb: 'EasyMouse, Vibera, OFFCHAT, Showcase and more.' },
-  { chapter: 5, name: 'Design Studio', blurb: 'Brand identities, kits and posters.' },
-  { chapter: 6, name: 'Contact', blurb: "Let's work together." },
+/** Indoor chapters (no enemies), opened by id in main.ts. */
+const INDOOR = [
+  { id: 'gallery', chapter: 4, name: 'The Gallery', blurb: 'EasyMouse, Vibera, OFFCHAT, Showcase and more.' },
+  { id: 'studio', chapter: 5, name: 'Design Studio', blurb: 'Brand identities, kits, posters and art.' },
 ];
+const CONTACT = { chapter: 6, name: 'Contact', blurb: 'The castle at the end of the village.' };
 
 export interface ChapterBoardActions {
   onSelectLevel: (levelId: string) => void;
@@ -55,20 +55,27 @@ export class LevelSelectMenu {
       `;
     }).join('');
 
-    const upcoming = UPCOMING.map(
+    const indoor = INDOOR.map(
       (c) => `
-        <div class="pq-level-card pq-locked" aria-disabled="true">
-          <span class="pq-level-card-num">Chapter ${c.chapter} · coming soon</span>
+        <button class="pq-level-card" data-level-id="${c.id}">
+          <span class="pq-level-card-num">Chapter ${c.chapter}</span>
           <span class="pq-level-card-name">${c.name}</span>
           <span class="pq-level-card-status">${c.blurb}</span>
-        </div>
+        </button>
       `,
     ).join('');
+    const upcoming = `
+        <div class="pq-level-card pq-locked" aria-disabled="true">
+          <span class="pq-level-card-num">Chapter ${CONTACT.chapter} · in the village</span>
+          <span class="pq-level-card-name">${CONTACT.name}</span>
+          <span class="pq-level-card-status">${CONTACT.blurb}</span>
+        </div>
+      `;
 
     this.panel.innerHTML = `
       <div class="pq-title">Choose a chapter</div>
       <p class="pq-menu-subtitle">Every chapter is open. Read the signs, find the treasure, or just explore.</p>
-      <div class="pq-level-grid">${cards}${upcoming}</div>
+      <div class="pq-level-grid">${cards}${indoor}${upcoming}</div>
       ${this.actions.onBack ? '<div class="pq-btn-row"><button class="pq-btn pq-btn-secondary" data-action="back">Back</button></div>' : ''}
     `;
 

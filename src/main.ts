@@ -6,6 +6,7 @@ import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
 import { LevelScene } from './scenes/LevelScene';
 import { HubScene } from './scenes/HubScene';
+import { InteriorScene } from './scenes/InteriorScene';
 import { levelSelectMenu } from './ui/LevelSelectMenu';
 import { mountQuickLinks } from './ui/QuickLinks';
 import { titleScreen } from './ui/TitleScreen';
@@ -30,12 +31,16 @@ const game = new Phaser.Game({
       debug: false,
     },
   },
-  scene: [BootScene, TitleScene, HubScene, LevelScene],
+  scene: [BootScene, TitleScene, HubScene, LevelScene, InteriorScene],
 });
 
 function startLevel(levelId: string): void {
   game.scene.stop('Title');
   game.scene.stop('Hub');
+  if (levelId === 'gallery' || levelId === 'studio') {
+    game.scene.start('Interior', { kind: levelId });
+    return;
+  }
   game.scene.start('Level', { levelId });
 }
 
@@ -47,6 +52,7 @@ function startHub(): void {
 export function showTitle(): void {
   game.scene.stop('Level');
   game.scene.stop('Hub');
+  game.scene.stop('Interior');
   if (!game.scene.isActive('Title')) game.scene.start('Title');
   titleScreen.show({
     onPlay: startHub,

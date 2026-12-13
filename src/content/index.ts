@@ -6,6 +6,7 @@ import profileJson from './data/profile.json';
 import skillsJson from './data/skills.json';
 import experienceJson from './data/experience.json';
 import projectsJson from './data/projects.json';
+import designsJson from './data/designs.json';
 
 export interface Link {
   label: string;
@@ -70,6 +71,29 @@ export const PROFILE: Profile = profileJson;
 export const SKILLS: Skills = skillsJson;
 export const EXPERIENCE: Experience = experienceJson;
 export const PROJECTS: Project[] = projectsJson;
+
+export interface DesignCollection {
+  id: string;
+  title: string;
+  blurb: string;
+}
+
+export interface DesignPiece {
+  id: string;
+  collection: string;
+  title: string;
+  /** paths relative to the site root */
+  thumb: string;
+  full: string;
+  /** thumbnail size in px */
+  w: number;
+  h: number;
+  /** one of the 10 design treasures hidden around the game */
+  treasure: boolean;
+}
+
+export const DESIGNS: { collections: DesignCollection[]; pieces: DesignPiece[] } = designsJson;
+export const DESIGN_TREASURES: DesignPiece[] = DESIGNS.pieces.filter((p) => p.treasure);
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

@@ -14,6 +14,8 @@ export interface HubBuilding {
   blurb: string;
   /** LevelScene id when the chapter is playable */
   levelId?: string;
+  /** indoor chapter opened by this building */
+  interior?: 'gallery' | 'studio';
   /** 'contact' opens the contact dialogue instead of a level */
   special?: 'contact';
   /** world x of the building's centre */
@@ -38,6 +40,7 @@ HUB_BUILDINGS.push(
     chapter: 4,
     name: 'The Gallery',
     blurb: 'EasyMouse, Vibera, OFFCHAT, Showcase and more.',
+    interior: 'gallery',
     x: 1720,
     scale: 0.8,
   },
@@ -46,6 +49,7 @@ HUB_BUILDINGS.push(
     chapter: 5,
     name: 'Design Studio',
     blurb: 'Brand identities, football kits and match-day posters.',
+    interior: 'studio',
     x: 2120,
     scale: 0.85,
   },

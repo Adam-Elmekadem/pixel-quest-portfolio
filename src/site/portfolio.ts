@@ -1,7 +1,7 @@
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/600.css';
 import './portfolio.css';
-import { EXPERIENCE, PROFILE, PROJECTS, SKILLS, formatPeriod, projectTitle } from '../content';
+import { DESIGNS, EXPERIENCE, PROFILE, PROJECTS, SKILLS, formatPeriod, projectTitle } from '../content';
 
 /**
  * The recruiter page: everything in the game, readable in one minute, no playing required.
@@ -58,6 +58,22 @@ const skills = SKILLS.groups
   )
   .join('');
 
+const design = DESIGNS.collections
+  .map((c) => {
+    const pieces = DESIGNS.pieces.filter((p) => p.collection === c.id);
+    return `
+    <div class="design-group">
+      <h3>${esc(c.title)}</h3>
+      <p>${esc(c.blurb)}</p>
+      <div class="design-grid">${pieces
+        .map(
+          (p) => `<a href="${esc(p.full)}" target="_blank" rel="noopener"><img src="${esc(p.thumb)}" alt="${esc(p.title)}" loading="lazy" width="${p.w}" height="${p.h}"></a>`,
+        )
+        .join('')}</div>
+    </div>`;
+  })
+  .join('');
+
 document.getElementById('portfolio')!.innerHTML = `
   <header class="hero">
     <div>
@@ -92,6 +108,11 @@ document.getElementById('portfolio')!.innerHTML = `
   <section>
     <h2>Skills</h2>
     ${skills}
+  </section>
+
+  <section class="design">
+    <h2>Graphic design</h2>
+    ${design}
   </section>
 
   <footer>

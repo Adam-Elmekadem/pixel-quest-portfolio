@@ -14,6 +14,8 @@ import { PROFILE, PROJECTS } from '../content';
 import { isCompleted } from '../state/progress';
 import { getSettings } from '../state/settings';
 import { dialogueBox, type DialogueLine } from '../ui/DialogueBox';
+import { placeDesignTreasures } from '../entities/DesignTreasures';
+import { treasureCounter } from '../ui/TreasureCounter';
 
 const PIXEL_FONT = 'Pixelify Sans, monospace';
 const GROUND_DEPTH_PX = 64;
@@ -119,11 +121,26 @@ export class HubScene extends Phaser.Scene {
     this.createFrontDecor();
 
     const character = CHARACTERS.find((c) => c.id === DEFAULT_CHARACTER_ID)!;
-    const from = data.from ? HUB_BUILDINGS.find((b) => b.levelId === data.from) : undefined;
+    const from = data.from
+      ? HUB_BUILDINGS.find((b) => b.levelId === data.from || b.interior === data.from)
+      : undefined;
     const startX = data.x ?? (from ? from.x + 50 : 110);
     this.player = new Player(this, startX, this.groundY - 40, character);
     this.player.setDepth(5);
     this.physics.add.collider(this.player, ground);
+
+    // design treasures: one above a bush (jump), one between houses, one at the far end
+    placeDesignTreasures(
+      this,
+      'hub',
+      [
+        { x: 1010, y: this.groundY - 80 },
+        { x: 1500, y: this.groundY - 30 },
+        { x: HUB_WIDTH - 60, y: this.groundY - 70 },
+      ],
+      () => this.player,
+    );
+    treasureCounter.show();
 
     this.physics.world.setBounds(0, 0, HUB_WIDTH, height);
     this.cameras.main.setBounds(0, 0, HUB_WIDTH, height);
@@ -162,7 +179,10 @@ export class HubScene extends Phaser.Scene {
     }
 
     this.scale.on('resize', this.handleResize, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.handleResize, this));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.handleResize, this);
+      treasureCounter.hide();
+    });
   }
 
   update(): void {
@@ -279,7 +299,7 @@ export class HubScene extends Phaser.Scene {
       const top = img.y - img.displayHeight * BUILDING_FOOT[b.key];
 
       const done = b.levelId && isCompleted(b.levelId) ? '  ✓' : '';
-      const soon = !b.levelId && !b.special;
+      const soon = !b.levelId && !b.special && !b.interior;
       this.add
         .text(b.x, top + 8, `${b.chapter} · ${b.name}${done}`, {
           fontFamily: PIXEL_FONT,
@@ -306,7 +326,7 @@ export class HubScene extends Phaser.Scene {
       this.interactables.push({
         x: b.x,
         y: top - 20,
-        verb: b.levelId ? 'enter' : b.special ? 'knock' : 'look',
+        verb: b.levelId || b.interior ? 'enter' : b.special ? 'knock' : 'look',
         run: () => this.useBuilding(b),
       });
     }
@@ -338,6 +358,10 @@ export class HubScene extends Phaser.Scene {
   private useBuilding(b: HubBuilding): void {
     if (b.levelId) {
       this.scene.start('Level', { levelId: b.levelId });
+      return;
+    }
+    if (b.interior) {
+      this.scene.start('Interior', { kind: b.interior });
       return;
     }
     if (b.special === 'contact') {
