@@ -59,6 +59,23 @@ export const BOSSES: BossDef[] = [
     attackRange: 48,
     attackCooldownMs: 950,
   },
+  // Bringer of Death by Clembod (free for commercial use, no redistribution of the pack); flipped to face right
+  {
+    id: 'bosses/bringer',
+    path: 'bringer',
+    frameSize: 210,
+    frameHeight: 93,
+    body: { w: 26, h: 54, x: 92, y: 38 },
+    scale: 1.6,
+    introFile: 'Intro',
+    attackFile: 'Attack',
+    hitDelayMs: 420,
+    health: 300,
+    damage: 24,
+    speed: 55,
+    attackRange: 110,
+    attackCooldownMs: 1300,
+  },
   // Shadow Samurai: Martial Hero by LuizMelo (CC0), recoloured into a shadow with an ember blade
   {
     id: 'bosses/shadow',

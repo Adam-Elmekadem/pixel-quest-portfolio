@@ -33,7 +33,7 @@ export const LEVELS: LevelConfig[] = [
     navLabel: t('ch.experience'),
     tileset: 'city',
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
-    bossId: 'bosses/2',
+    bossId: 'bosses/bringer',
     lootContentKey: 'experience',
     chapter: 2,
     blurb: t('ch.experience.blurb'),

@@ -127,6 +127,8 @@ const CREDITS = [
   { what: t('credits.tiles'), who: 'Woods Tileset by Karsiori (CC0)', href: 'https://karsiori.itch.io/woods-tileset-and-background' },
   { what: t('credits.avatar'), who: 'Ozzbit Games (free hero template)', href: 'https://ozzbit-games.itch.io' },
   { what: t('credits.shadow'), who: 'Martial Hero by LuizMelo (CC0)', href: 'https://luizmelo.itch.io/martial-hero' },
+  { what: t('credits.chars'), who: 'Martial Hero 2 (CC0) and Wizard Pack by LuizMelo', href: 'https://luizmelo.itch.io' },
+  { what: t('credits.chars'), who: 'Bringer of Death by Clembod', href: 'https://clembod.itch.io' },
   { what: t('credits.music'), who: 'Music Loop Bundle by Abstraction (CC0)', href: 'https://tallbeard.itch.io/music-loop-bundle' },
   { what: t('credits.sfx'), who: 'Impact and Interface Sounds by Kenney (CC0)', href: 'https://kenney.nl/assets/category:Audio' },
 ];

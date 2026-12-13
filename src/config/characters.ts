@@ -44,6 +44,20 @@ export const CHARACTERS: CharacterDef[] = [
     preview: 'assets/player/adam/portrait.png',
     scale: 1.3,
   },
+  // Martial Hero 2 by LuizMelo (CC0)
+  { id: 'ronin', name: 'Ronin', folder: 'ronin', filePrefix: 'Ronin', frameSize: 180, frameHeight: 90, body: { w: 18, h: 46, x: 81, y: 42 }, preview: 'assets/player/ronin/preview.png' },
+  // Wizard Pack by LuizMelo
+  {
+    id: 'wizard',
+    name: 'Wizard',
+    folder: 'wizard',
+    filePrefix: 'Wizard',
+    frameSize: 240,
+    frameHeight: 141,
+    body: { w: 28, h: 70, x: 106, y: 71 },
+    scale: 0.62,
+    preview: 'assets/player/wizard/preview.png',
+  },
   { id: 'biker', name: 'Biker', folder: 'biker', filePrefix: 'Biker', frameSize: 48 },
   { id: 'punk', name: 'Punk', folder: 'punk', filePrefix: 'Punk', frameSize: 48 },
   { id: 'cyborg', name: 'Cyborg', folder: 'cyborg', filePrefix: 'Cyborg', frameSize: 48 },

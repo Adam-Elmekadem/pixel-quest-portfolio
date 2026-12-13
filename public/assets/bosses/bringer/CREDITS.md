@@ -1,0 +1,1 @@
+Bringer of Death by Clembod (https://clembod.itch.io): personal and commercial use allowed, modifications allowed, the pack itself may not be redistributed or resold. Only the frames used here are included, flipped to face right and padded to 210x93.
