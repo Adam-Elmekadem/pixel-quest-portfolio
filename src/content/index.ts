@@ -78,6 +78,7 @@ function localizeProfile(base: Profile): Profile {
   if (!o) return base;
   return {
     ...base,
+    name: o.name ?? base.name,
     title: o.title ?? base.title,
     location: o.location ?? base.location,
     tagline: o.tagline ?? base.tagline,

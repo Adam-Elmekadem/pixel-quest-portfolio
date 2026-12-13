@@ -1,6 +1,8 @@
 /** Translated strings layered over the English JSON content; anything missing stays English. */
 export interface ContentOverlay {
   profile?: {
+    /** the name as written in this language */
+    name?: string;
     title?: string;
     location?: string;
     tagline?: string;
