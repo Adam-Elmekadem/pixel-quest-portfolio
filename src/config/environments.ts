@@ -34,6 +34,8 @@ export interface EnvironmentDef {
   sky: number;
   layers: ParallaxLayer[];
   ground: GroundDef;
+  /** 3x3 grid of 32px wall tiles (corners, edges, centre) for walls, stairs and ledges */
+  wall: string;
   /** colour wash over the backdrop to pull it into the warm palette */
   wash?: { color: number; alpha: number };
   props: PropDef[];
@@ -56,6 +58,7 @@ export const ENVIRONMENTS: Record<string, EnvironmentDef> = {
       { key: 'env-gf-front', path: 'assets/env/golden-forest/front-trees.png', factor: 0.45 },
     ],
     ground: WOODS_GROUND,
+    wall: 'golden-forest',
     props: [
       { key: 'tree-1', frame: [192, 256], scale: 0.7, foot: 15 },
       { key: 'tree-2', frame: [192, 256], scale: 0.75, foot: 7 },
@@ -80,6 +83,7 @@ export const ENVIRONMENTS: Record<string, EnvironmentDef> = {
       fill: 'tile-industrial-fill',
       platform: 'tile-industrial-ground',
     },
+    wall: 'city',
     wash: { color: 0xff8a3c, alpha: 0.22 },
     props: ['Bench', 'Box1', 'Box3', 'Barrel1', 'Barrel2', 'Locker1', 'Board1', 'Flag', 'Fence1', 'Pointer1'].map((name) => ({
       key: `ind-${name}`,
@@ -98,6 +102,7 @@ export const ENVIRONMENTS: Record<string, EnvironmentDef> = {
       factor: [0, 0.05, 0.12, 0.2, 0.3, 0.45, 0.6][i],
     })),
     ground: WOODS_GROUND,
+    wall: 'night-woods',
     wash: { color: 0x3a1a50, alpha: 0.12 },
     props: [
       { key: 'tree-2', frame: [192, 256], scale: 0.75, foot: 7 },
@@ -115,6 +120,7 @@ export function environmentImages(): Array<{ key: string; path: string }> {
   const out: Array<{ key: string; path: string }> = [];
   for (const env of Object.values(ENVIRONMENTS)) {
     for (const l of env.layers) out.push({ key: l.key, path: l.path });
+    out.push({ key: `wall-${env.wall}`, path: `assets/walls/${env.wall}.png` });
     for (const p of env.props) if (p.path) out.push({ key: p.key, path: p.path });
   }
   return out;

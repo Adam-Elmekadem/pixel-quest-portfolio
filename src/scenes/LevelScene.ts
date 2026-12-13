@@ -316,17 +316,42 @@ export class LevelScene extends Phaser.Scene {
       this.hazardSpans.push([x, x + w]);
     }
 
-    // solid blocks
-    for (const [x0, x1, h0, h1] of this.layout.blocks ?? []) {
+    // solid blocks: walls, stairs and ledges, drawn from the chapter's 3x3 wall tiles
+    (this.layout.blocks ?? []).forEach(([x0, x1, h0, h1], i) => {
       const x = x0 * TILE;
       const w = (x1 - x0 + 1) * TILE;
       const top = this.groundTop - h1 * TILE;
       const bottom = this.groundTop - h0 * TILE;
-      strip(x, top, w, TILE, true);
-      strip(x, top + TILE, w, bottom - top - TILE, false);
-      if (h0 > 0) this.add.rectangle(x, bottom - 4, w, 4, 0x000000, 0.35).setOrigin(0, 0).setDepth(1.05);
+      this.drawWall(`pq-wall-${i}`, x, top, x1 - x0 + 1, h1 - h0, h0 === 0);
       solid(x, top, w, bottom - top);
+    });
+  }
+
+  /**
+   * Paints a block from the 3x3 wall sheet. Each 32px tile is drawn as four 16px quarters,
+   * so a block of any size (even one tile wide or tall) gets clean edges and corners.
+   */
+  private drawWall(key: string, x: number, y: number, cols: number, rows: number, grounded: boolean): void {
+    const src = this.textures.get(`wall-${this.env.wall}`).getSourceImage() as HTMLImageElement;
+    if (this.textures.exists(key)) this.textures.remove(key);
+    const canvas = this.textures.createCanvas(key, cols * TILE, rows * TILE);
+    if (!canvas) return;
+    const ctx = canvas.getContext();
+    ctx.imageSmoothingEnabled = false;
+    const Q = TILE / 2;
+    for (let qy = 0; qy < rows * 2; qy++) {
+      // a block standing on the ground has no bottom rim: it grows out of the floor
+      const v = qy === 0 ? 0 : qy === rows * 2 - 1 && !grounded ? 2 : 1;
+      for (let qx = 0; qx < cols * 2; qx++) {
+        const h = qx === 0 ? 0 : qx === cols * 2 - 1 ? 2 : 1;
+        // pick the matching quarter inside the source tile, so edges line up
+        const sx = h * TILE + (h === 0 ? 0 : h === 2 ? Q : (qx % 2) * Q);
+        const sy = v * TILE + (v === 0 ? 0 : v === 2 ? Q : (qy % 2) * Q);
+        ctx.drawImage(src, sx, sy, Q, Q, qx * Q, qy * Q, Q, Q);
+      }
     }
+    canvas.refresh();
+    this.add.image(x, y, key).setOrigin(0, 0).setDepth(1);
   }
 
   /** Surface height (tiles) under a column: the top of a block standing on the ground there, else 0. */

@@ -150,6 +150,8 @@ const CREDITS = [
   { what: t('credits.village'), who: 'Tiny Swords by Pixel Frog', href: 'https://pixelfrog-assets.itch.io/tiny-swords' },
   { what: t('credits.forest'), who: 'Parallax Forest by ansimuz (CC0)', href: 'https://ansimuz.itch.io/parallax-forest' },
   { what: t('credits.tiles'), who: 'Woods Tileset by Karsiori (CC0)', href: 'https://karsiori.itch.io/woods-tileset-and-background' },
+  { what: t('credits.tiles'), who: 'Cave Tileset by GrafxKid (CC0)', href: 'https://grafxkid.itch.io' },
+  { what: t('credits.tiles'), who: 'Free Industrial Zone Tileset by CraftPix.net', href: 'https://free-game-assets.itch.io/free-industrial-zone-tileset-pixel-art' },
   { what: t('credits.avatar'), who: 'Ozzbit Games (free hero template)', href: 'https://ozzbit-games.itch.io' },
   { what: t('credits.shadow'), who: 'Martial Hero by LuizMelo (CC0)', href: 'https://luizmelo.itch.io/martial-hero' },
   { what: t('credits.chars'), who: 'Martial Hero 2 (CC0) and Wizard Pack by LuizMelo', href: 'https://luizmelo.itch.io' },
