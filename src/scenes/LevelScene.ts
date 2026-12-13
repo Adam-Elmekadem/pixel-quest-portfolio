@@ -281,7 +281,8 @@ export class LevelScene extends Phaser.Scene {
       const map = this.make.tilemap({ data: layout, tileWidth: tileSize, tileHeight: tileSize });
       const tileset = map.addTilesetImage(tilesetDef.key, tilesetDef.key, tileSize, tileSize, 0, 0);
       if (!tileset) throw new Error(`Failed to load tileset image for "${tilesetDef.key}"`);
-      const layer = map.createLayer(0, tileset, 0, 0);
+      // Phaser 4: createLayer can return a GPU layer; we use the default CPU layer for arcade collisions.
+      const layer = map.createLayer(0, tileset, 0, 0) as Phaser.Tilemaps.TilemapLayer | null;
       if (!layer) throw new Error('Failed to create ground layer');
       layer.setCollisionByExclusion([-1]);
       layer.setDepth(0);
