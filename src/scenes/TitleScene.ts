@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { backgroundLayersFor } from '../config/decor';
+import { ENVIRONMENTS } from '../config/environments';
 import { getSettings } from '../state/settings';
 
 /** Living backdrop behind the HTML title menu: the forest layers drift slowly. */
-const TITLE_TILESET = 'green-zone';
-const DRIFT = [0.02, 0.06, 0.12, 0.2, 0.32];
+const TITLE_ENV = ENVIRONMENTS['golden-forest'];
+const DRIFT = [0.02, 0.04, 0.1, 0.2, 0.32];
 
 export class TitleScene extends Phaser.Scene {
   private layers: Phaser.GameObjects.TileSprite[] = [];
@@ -16,14 +16,17 @@ export class TitleScene extends Phaser.Scene {
 
   create(): void {
     const { width, height } = this.scale;
-    this.layers = backgroundLayersFor(TITLE_TILESET).map((layer, i) => {
+    this.cameras.main.setBackgroundColor(TITLE_ENV.sky);
+    this.layers = TITLE_ENV.layers.map((layer, i) => {
       const source = this.textures.get(layer.key).getSourceImage() as HTMLImageElement;
       const scale = height / source.height;
-      return this.add
+      const sprite = this.add
         .tileSprite(0, 0, width / scale, source.height, layer.key)
         .setOrigin(0, 0)
         .setScale(scale)
         .setDepth(i);
+      if (layer.additive) sprite.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.7);
+      return sprite;
     });
 
     // warm sunset wash over the forest, like a title painting

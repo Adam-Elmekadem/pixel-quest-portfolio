@@ -1,5 +1,6 @@
 import { PROFILE } from '../content';
 import { LANG, LANGS, setLang, t, type Lang } from '../i18n';
+import { audio } from '../audio';
 
 export interface TitleActions {
   onPlay: () => void;
@@ -86,11 +87,15 @@ export class TitleScreen {
   private setActive(index: number, focus = false): void {
     this.active = index;
     this.buttons.forEach((b, i) => b.classList.toggle('pq-active', i === index));
-    if (focus) this.buttons[index].focus();
+    if (focus) {
+      this.buttons[index].focus();
+      audio.sfx('ui-move', { volume: 0.6 });
+    }
   }
 
   private select(action: string): void {
     if (!this.actions) return;
+    audio.sfx('ui-open');
     switch (action) {
       case 'play':
         this.hide();

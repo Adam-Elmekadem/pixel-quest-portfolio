@@ -1,6 +1,7 @@
 import { DESIGNS, type DesignPiece, type Project } from '../content';
 import { isDesignFound } from '../state/designs';
 import { RTL, t } from '../i18n';
+import { audio } from '../audio';
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -41,6 +42,7 @@ export class ExhibitPanel {
   }
 
   showProject(project: Project, onClose?: () => void): void {
+    audio.sfx('ui-open');
     this.onClose = onClose;
     this.pieces = [];
     const links = [
@@ -63,6 +65,7 @@ export class ExhibitPanel {
 
   /** Shows one piece; arrows move through `set` (only pieces the visitor may see). */
   showDesign(piece: DesignPiece, set: DesignPiece[], onClose?: () => void): void {
+    audio.sfx('ui-open');
     this.onClose = onClose;
     this.pieces = set;
     this.index = Math.max(0, set.findIndex((p) => p.id === piece.id));
@@ -104,6 +107,7 @@ export class ExhibitPanel {
   }
 
   hide(): void {
+    audio.sfx('ui-close', { volume: 0.7 });
     if (!this.isOpen) return;
     this.overlay.classList.remove('pq-visible');
     const cb = this.onClose;

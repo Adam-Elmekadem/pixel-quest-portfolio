@@ -10,6 +10,7 @@ import { exhibitPanel } from '../ui/ExhibitPanel';
 import { treasureCounter } from '../ui/TreasureCounter';
 import { bidi, PIXEL_FONT, t } from '../i18n';
 import type { StringKey } from '../i18n/strings';
+import { audio } from '../audio';
 
 export type InteriorKind = 'gallery' | 'studio';
 
@@ -69,6 +70,7 @@ export class InteriorScene extends Phaser.Scene {
 
   create(data: { kind?: InteriorKind; x?: number }): void {
     this.kind = data.kind ?? 'gallery';
+    audio.play('interior');
     this.spots = [];
     const { width, height } = this.scale;
     this.floorY = height - FLOOR_PX;

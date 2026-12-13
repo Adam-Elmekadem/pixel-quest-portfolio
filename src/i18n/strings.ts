@@ -60,6 +60,8 @@ const en = {
   'credits.village': 'Village buildings, trees, sheep and villager',
   'credits.forest': 'Sunset forest background',
   'credits.tiles': 'Forest ground tiles and bushes',
+  'credits.music': 'Music',
+  'credits.sfx': 'Sound effects',
 
   // pause
   'pause.title': 'Paused',
@@ -194,6 +196,8 @@ const fr: Partial<Record<StringKey, string>> = {
   'credits.village': 'Bâtiments, arbres, moutons et villageois',
   'credits.forest': 'Forêt au coucher du soleil',
   'credits.tiles': 'Sol et buissons de la forêt',
+  'credits.music': 'Musique',
+  'credits.sfx': 'Effets sonores',
   'pause.title': 'Pause',
   'pause.resume': 'Reprendre',
   'pause.restart': 'Recommencer le chapitre',
@@ -310,6 +314,8 @@ const ar: Partial<Record<StringKey, string>> = {
   'credits.village': 'مباني القرية والأشجار والخراف والقروي',
   'credits.forest': 'خلفية الغابة عند الغروب',
   'credits.tiles': 'أرضية الغابة والشجيرات',
+  'credits.music': 'الموسيقى',
+  'credits.sfx': 'المؤثرات الصوتية',
   'pause.title': 'إيقاف مؤقت',
   'pause.resume': 'متابعة',
   'pause.restart': 'إعادة الفصل',

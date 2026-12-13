@@ -1,6 +1,7 @@
 import { getSettings, updateSettings } from '../state/settings';
 import { LANG, LANGS, setLang, t, type Lang } from '../i18n';
 import { CHARACTERS } from '../config/characters';
+import { audio } from '../audio';
 
 /** A simple parchment panel used for Options and Credits. */
 class InfoPanel {
@@ -107,6 +108,7 @@ class OptionsPanel extends InfoPanel {
         const key = btn.dataset.key as ToggleKey;
         const next = !getSettings()[key];
         updateSettings({ [key]: next });
+        audio.sfx('ui-toggle');
         btn.setAttribute('aria-pressed', String(next));
         btn.textContent = next ? t('common.on') : t('common.off');
       });
@@ -123,6 +125,8 @@ const CREDITS = [
   { what: t('credits.village'), who: 'Tiny Swords by Pixel Frog', href: 'https://pixelfrog-assets.itch.io/tiny-swords' },
   { what: t('credits.forest'), who: 'Parallax Forest by ansimuz (CC0)', href: 'https://ansimuz.itch.io/parallax-forest' },
   { what: t('credits.tiles'), who: 'Woods Tileset by Karsiori (CC0)', href: 'https://karsiori.itch.io/woods-tileset-and-background' },
+  { what: t('credits.music'), who: 'Music Loop Bundle by Abstraction (CC0)', href: 'https://tallbeard.itch.io/music-loop-bundle' },
+  { what: t('credits.sfx'), who: 'Impact and Interface Sounds by Kenney (CC0)', href: 'https://kenney.nl/assets/category:Audio' },
 ];
 
 class CreditsPanel extends InfoPanel {

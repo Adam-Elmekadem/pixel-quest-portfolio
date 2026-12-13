@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BOSS_ANIMATION_NAMES, type BossDef } from '../config/bosses';
 import type { CombatTuning } from './Enemy';
+import { audio } from '../audio';
 
 const HURT_STUN_MS = 350;
 /** won't chase the player further than this from its guard post */
@@ -219,6 +220,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       this.play(this.animKey('Idle'), true);
       this.setTint(0xffd36b);
       this.showWarning();
+      audio.sfx('warn', { vary: 0 });
       return;
     }
 

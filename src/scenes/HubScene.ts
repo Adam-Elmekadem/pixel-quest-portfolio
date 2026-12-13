@@ -18,6 +18,7 @@ import { placeDesignTreasures } from '../entities/DesignTreasures';
 import { treasureCounter } from '../ui/TreasureCounter';
 import { bidi, PIXEL_FONT, t } from '../i18n';
 import type { StringKey } from '../i18n/strings';
+import { audio } from '../audio';
 
 const GROUND_DEPTH_PX = 64;
 const INTERACT_RANGE = 56;
@@ -108,6 +109,7 @@ export class HubScene extends Phaser.Scene {
   }
 
   create(data: { from?: string; x?: number } = {}): void {
+    audio.play('hub');
     const { width, height } = this.scale;
     this.groundY = height - GROUND_DEPTH_PX;
     this.layers = [];

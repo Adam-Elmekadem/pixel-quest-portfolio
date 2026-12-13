@@ -21,6 +21,7 @@ import { introFor, signsFor } from '../config/signs';
 import { placeDesignTreasures } from '../entities/DesignTreasures';
 import { treasureCounter } from '../ui/TreasureCounter';
 import { bidi, PIXEL_FONT, t } from '../i18n';
+import { audio, type TrackId } from '../audio';
 
 const TILE = 32;
 /** the world is at least this tall, so platforms fit on short screens (the camera scrolls) */
@@ -99,6 +100,7 @@ export class LevelScene extends Phaser.Scene {
     this.layout = LAYOUTS[this.level.id] ?? LAYOUTS.home;
     this.env = ENVIRONMENTS[this.layout.environment];
     this.tuning = getSettings().challenge ? CHALLENGE : CALM;
+    audio.play(this.level.id as TrackId);
     this.rnd = new Phaser.Math.RandomDataGenerator([this.level.id]);
 
     this.enemies = [];
@@ -412,6 +414,7 @@ export class LevelScene extends Phaser.Scene {
     for (const s of this.signs) {
       if (s.sprite.x > this.checkpointX && this.player.x > s.sprite.x && !this.player.dead) {
         this.checkpointX = s.sprite.x;
+        audio.sfx('checkpoint', { vary: 0 });
         this.floatText(s.sprite.x, s.sprite.y - 70, t('combat.checkpoint'), '#ffe27a');
       }
     }
@@ -504,6 +507,7 @@ export class LevelScene extends Phaser.Scene {
     if (pb.bottom > eb.top + 14) return;
     enemy.takeDamage(STOMP_DAMAGE, Math.sign(enemy.x - this.player.x) || 1, 60);
     this.player.bounce();
+    audio.sfx('stomp');
     this.floatText(enemy.x, eb.top - 6, String(STOMP_DAMAGE), '#ffe27a');
     this.impact(60, 0.002);
   }
@@ -519,6 +523,8 @@ export class LevelScene extends Phaser.Scene {
       if (!enemy.active || enemy.isDead) continue;
       if (!inFront(enemy.x, ATTACK_REACH) || Math.abs(enemy.y - this.player.y) > 44) continue;
       enemy.takeDamage(e.damage, e.facing, e.knock);
+      audio.sfx(e.step === 2 ? 'hit3' : e.step === 1 ? 'hit2' : 'hit1');
+      if (enemy.isDead) audio.sfx('defeat', { volume: 0.7 });
       this.floatText(enemy.x, enemy.y - 30, String(e.damage), e.step === 2 ? '#ffb347' : '#fff6e6');
       landed = true;
     }
@@ -526,6 +532,7 @@ export class LevelScene extends Phaser.Scene {
     if (this.boss?.active && this.boss.isActive) {
       if (inFront(this.boss.x, BOSS_ATTACK_REACH) && Math.abs(this.boss.y - this.player.y) <= 60) {
         this.boss.takeDamage(e.damage, e.facing, e.step === 2);
+        audio.sfx('boss-hit', { volume: e.step === 2 ? 1 : 0.7 });
         this.floatText(this.boss.x, this.boss.y - 50, String(e.damage), e.step === 2 ? '#ffb347' : '#fff6e6');
         landed = true;
       }
@@ -563,6 +570,7 @@ export class LevelScene extends Phaser.Scene {
     this.heartHealth.playDeath();
     this.time.delayedCall(RESPAWN_DELAY_MS, () => {
       this.player.revive(this.checkpointX + 20, this.groundTop - 60);
+      audio.sfx('respawn', { vary: 0 });
       this.cameras.main.flash(250, 255, 246, 230);
     });
   }
@@ -576,11 +584,14 @@ export class LevelScene extends Phaser.Scene {
     boss.onStrike = (b, reach, damage) => this.resolveStrike(b, reach, damage, 80);
     boss.onHealthChange = (hp, max) => this.updateBossHealthBar(hp, max);
     boss.onPhaseChange = () => {
+      audio.sfx('phase', { vary: 0 });
       this.impact(260, 0.006);
       this.bossNameText?.setColor('#ff5a4a');
     };
     boss.onDefeated = () => {
       this.bossDefeated = true;
+      audio.sfx('defeat');
+      audio.play(this.level.id as TrackId);
       this.bossHealthBar?.setVisible(false);
       this.bossNameText?.setVisible(false);
       this.impact(300, 0.006);
@@ -591,6 +602,7 @@ export class LevelScene extends Phaser.Scene {
       const pb = this.player.body as Phaser.Physics.Arcade.Body;
       if (boss.isActive && pb.touching.down) {
         boss.takeDamage(BOSS_STOMP_DAMAGE, Math.sign(boss.x - this.player.x) || 1, true);
+        audio.sfx('stomp');
         this.floatText(boss.x, boss.y - 50, String(BOSS_STOMP_DAMAGE), '#ffe27a');
         this.player.bounce();
       }
@@ -603,6 +615,7 @@ export class LevelScene extends Phaser.Scene {
     if (Math.abs(this.player.x - this.boss.x) <= BOSS_TRIGGER_DISTANCE) {
       this.bossTriggered = true;
       this.boss.activate();
+      audio.play('boss');
       this.bossHealthBar?.setVisible(true);
       this.bossNameText?.setVisible(true);
     }

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { getSettings } from '../state/settings';
 import { ANIMATION_NAMES, type CharacterDef } from '../config/characters';
+import { audio } from '../audio';
 
 const LOOPING_ANIMATIONS = new Set(['idle', 'run', 'climb']);
 const MAX_HEALTH = 100;
@@ -133,6 +134,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
+    audio.sfx('hurt');
     const now = this.scene.time.now;
     this.invulnerableUntil = now + INVULNERABLE_MS;
     this.lockedUntil = now + HURT_LOCK_MS;
@@ -235,10 +237,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (Phaser.Input.Keyboard.JustDown(cursors.up)) {
       if (onGround) {
         body.setVelocityY(-JUMP_SPEED);
+        audio.sfx('jump', { volume: 0.5 });
         this.endCombo();
       } else if (this.canDoubleJump) {
         this.canDoubleJump = false;
         body.setVelocityY(-DOUBLE_JUMP_SPEED);
+        audio.sfx('doublejump', { volume: 0.5 });
         this.endCombo();
         this.play(this.animKey('doublejump'), true);
       }

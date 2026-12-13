@@ -339,6 +339,16 @@
   text-decoration: none;
 }
 
+.pq-sound-toggle {
+  cursor: pointer;
+  min-width: 40px;
+}
+
+.pq-sound-toggle.pq-muted {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
 .pq-quicklink:hover,
 .pq-quicklink:focus-visible {
   background: var(--pq-gold);

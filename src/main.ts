@@ -12,6 +12,7 @@ import { mountQuickLinks } from './ui/QuickLinks';
 import { titleScreen } from './ui/TitleScreen';
 import { creditsPanel, optionsPanel } from './ui/InfoPanels';
 import { applyDocumentLanguage } from './i18n';
+import { audio } from './audio';
 
 mountQuickLinks();
 
@@ -57,6 +58,7 @@ export function showTitle(): void {
   game.scene.stop('Hub');
   game.scene.stop('Interior');
   if (!game.scene.isActive('Title')) game.scene.start('Title');
+  audio.play('title');
   titleScreen.show({
     onPlay: startHub,
     onChapters: () => levelSelectMenu.show({ onSelectLevel: startLevel, onBack: showTitle }),

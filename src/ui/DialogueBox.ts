@@ -1,5 +1,6 @@
 import { getSettings } from '../state/settings';
 import { t } from '../i18n';
+import { audio } from '../audio';
 
 export interface DialogueLine {
   speaker: string;
@@ -68,6 +69,7 @@ export class DialogueBox {
   say(lines: DialogueLine[]): Promise<void> {
     this.lines = lines;
     this.index = 0;
+    audio.sfx('sign');
     this.root.classList.add('pq-visible');
     this.showLine();
     return new Promise((resolve) => {
@@ -76,6 +78,7 @@ export class DialogueBox {
   }
 
   close(): void {
+    audio.sfx('ui-close', { volume: 0.7 });
     window.clearInterval(this.typeTimer);
     this.typing = false;
     this.root.classList.remove('pq-visible');

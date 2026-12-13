@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { audio } from '../audio';
 
 export interface PauseMenuActions {
   onResume: () => void;
@@ -45,6 +46,7 @@ export class PauseMenu {
 
   show(actions: PauseMenuActions): void {
     this.actions = actions;
+    audio.sfx('ui-open');
     this.overlay.classList.add('pq-visible');
   }
 

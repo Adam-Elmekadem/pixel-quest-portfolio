@@ -6,6 +6,7 @@ import {
   type Skills,
 } from '../content';
 import { t } from '../i18n';
+import { audio } from '../audio';
 
 export type TreasureContent =
   | { type: 'about'; title: string; data: Profile }
@@ -108,6 +109,7 @@ export class TreasurePanel {
 
   show(content: TreasureContent, onClose: () => void): void {
     this.onCloseCallback = onClose;
+    audio.sfx('chest');
 
     const body =
       content.type === 'about'

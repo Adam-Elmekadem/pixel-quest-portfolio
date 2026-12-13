@@ -5,6 +5,7 @@ import { getFoundDesigns, isDesignFound, markDesignFound, TREASURE_TOTAL } from 
 import { getSettings } from '../state/settings';
 import { toast } from '../ui/ExhibitPanel';
 import { t } from '../i18n';
+import { audio } from '../audio';
 
 const TEXTURE = 'pq-design-treasure';
 const PICKUP_RANGE = 30;
@@ -69,6 +70,7 @@ export function placeDesignTreasures(
         duration: 450,
         onComplete: () => sprite.destroy(),
       });
+      audio.sfx('treasure');
       if (markDesignFound(id)) {
         const piece = DESIGNS.pieces.find((p) => p.id === id);
         const count = getFoundDesigns().length;
