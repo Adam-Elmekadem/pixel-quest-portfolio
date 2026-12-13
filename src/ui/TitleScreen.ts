@@ -67,10 +67,10 @@ export class TitleScreen {
 
   private onKey = (e: KeyboardEvent): void => {
     if (!this.isVisible || document.querySelector('.pq-overlay.pq-visible')) return;
-    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+    if (e.key === 'ArrowDown' || e.code === 'KeyS') {
       e.preventDefault();
       this.setActive((this.active + 1) % this.buttons.length, true);
-    } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+    } else if (e.key === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
       this.setActive((this.active - 1 + this.buttons.length) % this.buttons.length, true);
     }

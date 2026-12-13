@@ -148,7 +148,7 @@ export class InteriorScene extends Phaser.Scene {
     if (e.repeat || !this.scene.isActive()) return;
     if (dialogueBox.isOpen || exhibitPanel.isOpen) return;
     if (e.key === 'Escape') this.leave();
-    else if (e.key === 'e' || e.key === 'E') this.nearSpot?.run();
+    else if (e.code === 'KeyE' || e.key === 'e' || e.key === 'E' || e.key === 'Enter') this.nearSpot?.run();
   };
 
   update(): void {
@@ -229,6 +229,16 @@ export class InteriorScene extends Phaser.Scene {
     this.add.rectangle(x, y, w + 4, h + 4, 0x2e1c12).setDepth(depth);
   }
 
+  /** Clicking or tapping an exhibit works like pressing E in front of it. */
+  private clickable(x: number, y: number, w: number, h: number, run: () => void): void {
+    this.add
+      .zone(x, y, w + 16, h + 16)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => {
+        if (!dialogueBox.isOpen && !exhibitPanel.isOpen) run();
+      });
+  }
+
   private plaque(x: number, y: number, text: string, muted = false): void {
     this.add
       .text(x, y, text, {
@@ -284,6 +294,7 @@ export class InteriorScene extends Phaser.Scene {
         .setDepth(3);
       this.plaque(x, y + h / 2 + 18, project.featured ? 'Featured project' : 'Project');
       this.spots.push({ x, y: this.floorY - 70, verb: 'view', run: () => this.showProject(project) });
+      this.clickable(x, y, w, h, () => this.showProject(project));
     });
   }
 
@@ -339,12 +350,9 @@ export class InteriorScene extends Phaser.Scene {
         this.add.circle(x + w / 2 + 2, y - h / 2 - 2, 7, 0xe8b04a).setStrokeStyle(2, 0x5a3a12).setDepth(4);
       }
     }
-    this.spots.push({
-      x,
-      y: y - h / 2 - 14,
-      verb: locked ? 'inspect' : 'view',
-      run: () => (locked ? this.lockedMessage() : this.showDesign(piece)),
-    });
+    const run = () => (locked ? this.lockedMessage() : this.showDesign(piece));
+    this.spots.push({ x, y: y - h / 2 - 14, verb: locked ? 'inspect' : 'view', run });
+    this.clickable(x, y, w, h, run);
   }
 
   private showDesign(piece: DesignPiece): void {

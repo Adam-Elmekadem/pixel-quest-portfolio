@@ -89,7 +89,7 @@ export class DialogueBox {
       event.preventDefault();
       event.stopImmediatePropagation();
       this.close();
-    } else if (event.key === 'e' || event.key === 'E' || event.key === 'Enter' || event.key === ' ') {
+    } else if (event.code === 'KeyE' || event.key === 'e' || event.key === 'E' || event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.repeat) this.advance();
