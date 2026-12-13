@@ -3,6 +3,7 @@ import { t } from '../i18n';
 export interface LevelConfig {
   id: string;
   navLabel: string;
+  /** environment id from config/environments */
   tileset: string;
   /** enemy folder ids, e.g. 'seaport/1' -> public/assets/enemies/seaport/1 */
   enemyIds: string[];
@@ -20,7 +21,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 'home',
     navLabel: t('ch.home'),
-    tileset: 'seaport',
+    tileset: 'golden-forest',
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
     bossId: 'bosses/1',
     lootContentKey: 'about',
@@ -30,7 +31,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 'experience',
     navLabel: t('ch.experience'),
-    tileset: 'industrial',
+    tileset: 'city',
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
     bossId: 'bosses/2',
     lootContentKey: 'experience',
@@ -40,7 +41,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 'skills',
     navLabel: t('ch.skills'),
-    tileset: 'green-zone',
+    tileset: 'night-woods',
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
     bossId: 'bosses/3',
     lootContentKey: 'skills',

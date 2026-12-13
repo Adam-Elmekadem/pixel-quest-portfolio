@@ -42,10 +42,11 @@ class InfoPanel {
   }
 }
 
-type ToggleKey = 'sound' | 'assistMode' | 'reducedMotion';
+type ToggleKey = 'sound' | 'assistMode' | 'challenge' | 'reducedMotion';
 const OPTIONS: Array<{ key: ToggleKey; label: string; hint: string }> = [
   { key: 'sound', label: t('opt.sound'), hint: t('opt.sound.hint') },
   { key: 'assistMode', label: t('opt.assist'), hint: t('opt.assist.hint') },
+  { key: 'challenge', label: t('opt.challenge'), hint: t('opt.challenge.hint') },
   { key: 'reducedMotion', label: t('opt.motion'), hint: t('opt.motion.hint') },
 ];
 

@@ -7,6 +7,8 @@ export interface Settings {
   reducedMotion: boolean;
   /** player takes no damage, so every chapter can be explored calmly */
   assistMode: boolean;
+  /** more enemies, harder hits, shorter telegraphs */
+  challenge: boolean;
   /** character id from config/characters (until the custom avatar exists) */
   hero: string;
 }
@@ -20,6 +22,7 @@ const DEFAULTS: Settings = {
   reducedMotion: Boolean(prefersReducedMotion),
   assistMode: false,
   hero: 'biker',
+  challenge: false,
 };
 
 let current: Settings = load();

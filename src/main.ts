@@ -71,6 +71,8 @@ export function showTitle(): void {
 // fonts first, so canvas text (Pixelify / Arabixel) never renders with a fallback
 void applyDocumentLanguage().then(() => {
   game = new Phaser.Game(config);
+  // ?debug exposes the game for automated play tests
+  if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __pq: Phaser.Game }).__pq = game;
   game.events.once('assetsReady', showTitle);
   game.events.on('pq:title', showTitle);
 });

@@ -3,15 +3,8 @@ import { TILESETS } from '../config/tilesets';
 import { LEVELS } from '../config/levels';
 import { CHARACTERS } from '../config/characters';
 import { preloadCharacter } from '../entities/Player';
-import {
-  backgroundLayersFor,
-  SEAPORT_DECOR,
-  RPG_ITEMS,
-  STRINGSTAR_LAYERS,
-  ROTATING_COIN_KEY,
-  ROTATING_COIN_PATH,
-  ROTATING_COIN_FRAME_SIZE,
-} from '../config/decor';
+import { environmentImages } from '../config/environments';
+import { HUB_ASSET_DIR, HUB_IMAGES, HUB_SHEETS } from '../config/hub';
 import { getEnemyDef } from '../config/enemies';
 import { preloadEnemy } from '../entities/Enemy';
 import { getBossDef } from '../config/bosses';
@@ -48,26 +41,12 @@ export class BootScene extends Phaser.Scene {
     // every hero is loaded so the Options hero picker switches instantly
     for (const character of CHARACTERS) preloadCharacter(this, character);
 
-    const tilesetIds = new Set(LEVELS.map((l) => l.tileset));
-    for (const id of tilesetIds) {
-      for (const layer of backgroundLayersFor(id)) {
-        this.load.image(layer.key, layer.path);
-      }
+    // chapter environments (parallax, props) and the shared woods/hub art
+    for (const { key, path } of environmentImages()) this.load.image(key, path);
+    for (const key of HUB_IMAGES) this.load.image(key, `${HUB_ASSET_DIR}/${key}.png`);
+    for (const [key, frameWidth, frameHeight] of HUB_SHEETS) {
+      this.load.spritesheet(key, `${HUB_ASSET_DIR}/${key}.png`, { frameWidth, frameHeight });
     }
-    for (const layer of STRINGSTAR_LAYERS) {
-      this.load.image(layer.key, layer.path);
-    }
-
-    for (const decor of SEAPORT_DECOR) {
-      this.load.image(decor.key, decor.path);
-    }
-    for (const item of RPG_ITEMS) {
-      this.load.image(item.key, item.path);
-    }
-    this.load.spritesheet(ROTATING_COIN_KEY, ROTATING_COIN_PATH, {
-      frameWidth: ROTATING_COIN_FRAME_SIZE,
-      frameHeight: ROTATING_COIN_FRAME_SIZE,
-    });
 
     const enemyIds = new Set(LEVELS.flatMap((l) => l.enemyIds));
     for (const id of enemyIds) {

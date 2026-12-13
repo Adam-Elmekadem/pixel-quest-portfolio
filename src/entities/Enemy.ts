@@ -3,7 +3,7 @@ import { ENEMY_ANIMATION_NAMES, type EnemyDef } from '../config/enemies';
 
 const LOOPING_ANIMATIONS = new Set(['Idle', 'Walk']);
 const PATROL_RANGE = 90;
-const HURT_STUN_MS = 300;
+const HURT_STUN_MS = 320;
 
 export function textureKeyForEnemy(def: EnemyDef, anim: string): string {
   return `enemy-${def.id}-${anim}`;
@@ -24,28 +24,45 @@ export function preloadEnemy(scene: Phaser.Scene, def: EnemyDef): void {
   }
 }
 
-type EnemyState = 'patrol' | 'chase' | 'attack' | 'hurt' | 'dead';
+type EnemyState = 'patrol' | 'chase' | 'windup' | 'attack' | 'hurt' | 'dead';
 
+/** How fights feel: calm by default, Challenge mode in Options turns it up. */
+export interface CombatTuning {
+  damageScale: number;
+  speedScale: number;
+  /** telegraph before each attack, ms */
+  windupMs: number;
+}
+
+/**
+ * A patrolling enemy. Before every attack it winds up (stops and flashes) so the player
+ * can step back, jump over it or stomp it. Hits knock it back.
+ */
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private readonly def: EnemyDef;
+  private readonly tuning: CombatTuning;
   private health: number;
   private aiState: EnemyState = 'patrol';
   private readonly patrolMinX: number;
   private readonly patrolMaxX: number;
   private patrolDir: 1 | -1 = 1;
   private lastAttackAt = 0;
-  private hurtUntil = 0;
-  onDealDamage?: (amount: number) => void;
+  private stateUntil = 0;
+  /** asks the level to hurt the player if still in reach; returns nothing */
+  onStrike?: (enemy: Enemy, reach: number, damage: number) => void;
+  onDeath?: (enemy: Enemy) => void;
 
   constructor(
     scene: Phaser.Scene,
     x: number,
     y: number,
     def: EnemyDef,
+    tuning: CombatTuning,
     patrolRange: number = PATROL_RANGE,
   ) {
     super(scene, x, y, textureKeyForEnemy(def, 'Idle'));
     this.def = def;
+    this.tuning = tuning;
     this.health = def.health;
     this.patrolMinX = x - patrolRange;
     this.patrolMaxX = x + patrolRange;
@@ -82,71 +99,111 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  takeDamage(amount: number): void {
+  /** `knock` is horizontal knockback speed, `dir` the direction of the blow. */
+  takeDamage(amount: number, dir: number = 0, knock = 120): void {
     if (this.aiState === 'dead') return;
 
     this.health -= amount;
+    const body = this.body as Phaser.Physics.Arcade.Body;
     if (this.health <= 0) {
-      this.die();
+      this.die(dir);
       return;
     }
 
     this.aiState = 'hurt';
-    this.hurtUntil = this.scene.time.now + HURT_STUN_MS;
-    (this.body as Phaser.Physics.Arcade.Body).setVelocityX(0);
-    this.setTint(0xff6666);
+    this.stateUntil = this.scene.time.now + HURT_STUN_MS;
+    body.setVelocity(dir * knock, -60);
+    this.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.scene.time.delayedCall(70, () => {
+      if (this.active) this.setTintMode(Phaser.TintModes.MULTIPLY).setTint(0xff7766);
+    });
     this.play(this.animKey('Hurt'), true);
-    this.scene.time.delayedCall(HURT_STUN_MS, () => this.clearTint());
+    this.scene.time.delayedCall(HURT_STUN_MS, () => {
+      if (this.active) this.clearTint();
+    });
   }
 
-  private die(): void {
+  private die(dir: number): void {
     this.aiState = 'dead';
     const body = this.body as Phaser.Physics.Arcade.Body;
-    body.setVelocity(0, 0);
-    body.enable = false;
+    body.setAllowGravity(false);
+    body.setVelocity(dir * 60, 0);
+    body.checkCollision.none = true;
     this.clearTint();
     this.play(this.animKey('Death'), true);
-    this.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.destroy());
+    this.onDeath?.(this);
+    this.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      this.scene.tweens.add({ targets: this, alpha: 0, duration: 300, onComplete: () => this.destroy() });
+    });
   }
 
   update(playerX: number, playerY: number): void {
     if (this.aiState === 'dead') return;
+    const now = this.scene.time.now;
+    const body = this.body as Phaser.Physics.Arcade.Body;
 
-    if (this.aiState === 'hurt') {
-      if (this.scene.time.now < this.hurtUntil) return;
+    if (this.aiState === 'hurt' || this.aiState === 'windup' || this.aiState === 'attack') {
+      if (now < this.stateUntil) {
+        if (this.aiState !== 'hurt') body.setVelocityX(0);
+        return;
+      }
+      if (this.aiState === 'windup') {
+        this.strike();
+        return;
+      }
       this.aiState = 'patrol';
     }
 
-    const body = this.body as Phaser.Physics.Arcade.Body;
     const dx = playerX - this.x;
     const dist = Math.hypot(dx, playerY - this.y);
+    const speed = this.def.speed * this.tuning.speedScale;
 
-    if (dist <= this.def.attackRange) {
-      this.aiState = 'attack';
+    if (dist <= this.def.attackRange && now - this.lastAttackAt > this.def.attackCooldownMs) {
+      // telegraph: stop, face the player, flash
+      this.aiState = 'windup';
+      this.stateUntil = now + this.tuning.windupMs;
       body.setVelocityX(0);
       this.setFlipX(dx < 0);
-      if (this.scene.time.now - this.lastAttackAt > this.def.attackCooldownMs) {
-        this.lastAttackAt = this.scene.time.now;
-        this.play(this.animKey('Attack'), true);
-        this.onDealDamage?.(this.def.damage);
-      }
+      this.play(this.animKey('Idle'), true);
+      this.setTint(0xffd36b);
+      this.scene.tweens.add({ targets: this, y: this.y - 3, duration: 80, yoyo: true, repeat: 1 });
+      return;
+    }
+
+    if (dist <= this.def.detectionRange && Math.abs(dx) > this.def.attackRange * 0.6) {
+      this.aiState = 'chase';
+      const dir = Math.sign(dx) as 1 | -1;
+      body.setVelocityX(dir * speed);
+      this.setFlipX(dir < 0);
+      this.play(this.animKey('Walk'), true);
       return;
     }
 
     if (dist <= this.def.detectionRange) {
-      this.aiState = 'chase';
-      const dir = Math.sign(dx) as 1 | -1;
-      body.setVelocityX(dir * this.def.speed);
-      this.setFlipX(dir < 0);
-      this.play(this.animKey('Walk'), true);
+      body.setVelocityX(0);
+      this.play(this.animKey('Idle'), true);
       return;
     }
 
     this.aiState = 'patrol';
     if (this.x <= this.patrolMinX) this.patrolDir = 1;
     if (this.x >= this.patrolMaxX) this.patrolDir = -1;
-    body.setVelocityX(this.patrolDir * this.def.speed * 0.5);
+    body.setVelocityX(this.patrolDir * speed * 0.5);
     this.setFlipX(this.patrolDir < 0);
     this.play(this.animKey('Walk'), true);
+  }
+
+  private strike(): void {
+    this.clearTint();
+    this.aiState = 'attack';
+    this.lastAttackAt = this.scene.time.now;
+    this.stateUntil = this.scene.time.now + 420;
+    this.play(this.animKey('Attack'), true);
+    // the blow lands a beat into the swing; the level checks if the player is still there
+    this.scene.time.delayedCall(140, () => {
+      if (this.aiState === 'attack') {
+        this.onStrike?.(this, this.def.attackRange + 10, Math.round(this.def.damage * this.tuning.damageScale));
+      }
+    });
   }
 }

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BOSS_ANIMATION_NAMES, type BossDef } from '../config/bosses';
+import type { CombatTuning } from './Enemy';
 
 const HURT_STUN_MS = 350;
 /** won't chase the player further than this from its guard post */
@@ -25,22 +26,32 @@ export function preloadBoss(scene: Phaser.Scene, def: BossDef): void {
   }
 }
 
-type BossState = 'dormant' | 'intro' | 'guard' | 'chase' | 'attack' | 'hurt' | 'dead';
+type BossState = 'dormant' | 'intro' | 'guard' | 'chase' | 'windup' | 'attack' | 'hurt' | 'dead';
 
+/**
+ * Chapter guardian. Telegraphs every attack (a "!" and a flash), gets faster and angrier
+ * below half health (phase 2), and only flinches on the last hit of a combo or a stomp,
+ * so fights are about timing rather than button mashing.
+ */
 export class Boss extends Phaser.Physics.Arcade.Sprite {
   private readonly def: BossDef;
+  private readonly tuning: CombatTuning;
   private health: number;
   private aiState: BossState = 'dormant';
   private readonly spawnX: number;
   private lastAttackAt = 0;
-  private hurtUntil = 0;
-  onDealDamage?: (amount: number) => void;
+  private stateUntil = 0;
+  private phase: 1 | 2 = 1;
+  private warning?: Phaser.GameObjects.Text;
+  onStrike?: (boss: Boss, reach: number, damage: number) => void;
   onHealthChange?: (hp: number, max: number) => void;
+  onPhaseChange?: (phase: 2) => void;
   onDefeated?: () => void;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, def: BossDef) {
+  constructor(scene: Phaser.Scene, x: number, y: number, def: BossDef, tuning: CombatTuning) {
     super(scene, x, y, textureKeyForBoss(def, 'Idle'));
     this.def = def;
+    this.tuning = tuning;
     this.health = def.health;
     this.spawnX = x;
 
@@ -49,7 +60,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.setCollideWorldBounds(true);
     this.body!.setSize(this.width * 0.55, this.height * 0.8);
     this.body!.setOffset(this.width * 0.22, this.height * 0.2);
-    (this.body as Phaser.Physics.Arcade.Body).setImmovable(true);
+    // can't be shoved by the player, but still lands on the (static) ground
+    (this.body as Phaser.Physics.Arcade.Body).pushable = false;
 
     this.createAnimations();
     this.play(this.animKey('Idle'));
@@ -95,7 +107,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     });
   }
 
-  takeDamage(amount: number): void {
+  /** `stagger` = the blow interrupts it (combo finisher, stomp). */
+  takeDamage(amount: number, dir = 0, stagger = false): void {
     if (!this.isActive) return;
 
     this.health = Math.max(0, this.health - amount);
@@ -104,17 +117,35 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       this.die();
       return;
     }
+    if (this.phase === 1 && this.health <= this.def.health / 2) {
+      this.phase = 2;
+      this.onPhaseChange?.(2);
+    }
 
-    this.aiState = 'hurt';
-    this.hurtUntil = this.scene.time.now + HURT_STUN_MS;
-    (this.body as Phaser.Physics.Arcade.Body).setVelocityX(0);
-    this.setTint(0xff8888);
-    this.play(this.animKey('Hurt'), true);
-    this.scene.time.delayedCall(HURT_STUN_MS, () => this.clearTint());
+    this.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.scene.time.delayedCall(60, () => {
+      if (this.active) {
+        this.setTintMode(Phaser.TintModes.MULTIPLY);
+        this.applyPhaseTint();
+      }
+    });
+    if (stagger) {
+      this.hideWarning();
+      this.aiState = 'hurt';
+      this.stateUntil = this.scene.time.now + HURT_STUN_MS;
+      (this.body as Phaser.Physics.Arcade.Body).setVelocityX(dir * 90);
+      this.play(this.animKey('Hurt'), true);
+    }
+  }
+
+  private applyPhaseTint(): void {
+    if (this.phase === 2) this.setTint(0xff9a8a);
+    else this.clearTint();
   }
 
   private die(): void {
     this.aiState = 'dead';
+    this.hideWarning();
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setVelocity(0, 0);
     body.enable = false;
@@ -122,39 +153,79 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.play(this.animKey('Death'), true);
     this.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
       this.onDefeated?.();
-      this.destroy();
+      this.scene.tweens.add({ targets: this, alpha: 0, duration: 500, onComplete: () => this.destroy() });
     });
+  }
+
+  private get speed(): number {
+    return this.def.speed * this.tuning.speedScale * (this.phase === 2 ? 1.35 : 1);
+  }
+
+  private get cooldown(): number {
+    return this.def.attackCooldownMs * (this.phase === 2 ? 0.7 : 1);
+  }
+
+  private get windup(): number {
+    return Math.round(this.tuning.windupMs * 1.4 * (this.phase === 2 ? 0.75 : 1));
+  }
+
+  private showWarning(): void {
+    this.hideWarning();
+    this.warning = this.scene.add
+      .text(this.x, this.y - this.displayHeight / 2 - 6, '!', {
+        fontFamily: 'Pixelify Sans, monospace',
+        fontSize: '28px',
+        color: '#ffe27a',
+        stroke: '#8e2f27',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(20);
+  }
+
+  private hideWarning(): void {
+    this.warning?.destroy();
+    this.warning = undefined;
   }
 
   update(playerX: number, playerY: number): void {
     if (!this.isActive) return;
+    const now = this.scene.time.now;
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    this.warning?.setPosition(this.x, this.y - this.displayHeight / 2 - 6);
 
-    if (this.aiState === 'hurt') {
-      if (this.scene.time.now < this.hurtUntil) return;
+    if (this.aiState === 'hurt' || this.aiState === 'windup' || this.aiState === 'attack') {
+      if (now < this.stateUntil) {
+        if (this.aiState !== 'hurt') body.setVelocityX(0);
+        return;
+      }
+      if (this.aiState === 'windup') {
+        this.strike();
+        return;
+      }
+      this.applyPhaseTint();
       this.aiState = 'guard';
     }
 
-    const body = this.body as Phaser.Physics.Arcade.Body;
     const dx = playerX - this.x;
     const dist = Math.hypot(dx, playerY - this.y);
     const strayingFurther = Math.abs(this.x - this.spawnX) > GUARD_LEASH && dx * (this.x - this.spawnX) > 0;
 
-    if (dist <= this.def.attackRange) {
-      this.aiState = 'attack';
+    if (dist <= this.def.attackRange && now - this.lastAttackAt > this.cooldown) {
+      this.aiState = 'windup';
+      this.stateUntil = now + this.windup;
       body.setVelocityX(0);
       this.setFlipX(dx < 0);
-      if (this.scene.time.now - this.lastAttackAt > this.def.attackCooldownMs) {
-        this.lastAttackAt = this.scene.time.now;
-        this.play(this.animKey('Attack'), true);
-        this.onDealDamage?.(this.def.damage);
-      }
+      this.play(this.animKey('Idle'), true);
+      this.setTint(0xffd36b);
+      this.showWarning();
       return;
     }
 
-    if (!strayingFurther) {
+    if (!strayingFurther && Math.abs(dx) > this.def.attackRange * 0.6) {
       this.aiState = 'chase';
       const dir = Math.sign(dx) as 1 | -1;
-      body.setVelocityX(dir * this.def.speed);
+      body.setVelocityX(dir * this.speed);
       this.setFlipX(dir < 0);
       this.play(this.animKey('Walk'), true);
       return;
@@ -163,5 +234,19 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.aiState = 'guard';
     body.setVelocityX(0);
     this.play(this.animKey('Idle'), true);
+  }
+
+  private strike(): void {
+    this.hideWarning();
+    this.applyPhaseTint();
+    this.aiState = 'attack';
+    this.lastAttackAt = this.scene.time.now;
+    this.stateUntil = this.scene.time.now + 600;
+    this.play(this.animKey('Attack'), true);
+    this.scene.time.delayedCall(200, () => {
+      if (this.aiState === 'attack') {
+        this.onStrike?.(this, this.def.attackRange + 14, Math.round(this.def.damage * this.tuning.damageScale));
+      }
+    });
   }
 }

@@ -1,24 +1,16 @@
 import Phaser from 'phaser';
-import { TILESETS, type TilesetDef } from '../config/tilesets';
 import { LEVELS, type LevelConfig } from '../config/levels';
+import { ENVIRONMENTS, type EnvironmentDef } from '../config/environments';
+import { LAYOUTS, type LevelLayout } from '../config/layouts';
 import { selectedCharacter } from '../config/characters';
 import { getSettings } from '../state/settings';
-import { Player } from '../entities/Player';
-import { Enemy } from '../entities/Enemy';
+import { Player, type AttackEvent } from '../entities/Player';
+import { Enemy, type CombatTuning } from '../entities/Enemy';
 import { getEnemiesByTier } from '../config/enemies';
 import { Boss } from '../entities/Boss';
 import { getBossDef } from '../config/bosses';
 import { HEALTH_BAR_FRAMES, healthBarKey } from '../config/hud';
 import { HeartHealth } from '../ui/HeartHealth';
-import {
-  backgroundLayersFor,
-  SEAPORT_CARGO,
-  SEAPORT_FENCE,
-  SEAPORT_BOX,
-  RPG_ITEMS,
-  STRINGSTAR_LAYERS,
-  ROTATING_COIN_KEY,
-} from '../config/decor';
 import { TREASURE_CHEST_KEY } from '../config/treasure';
 import { PROFILE, SKILLS, EXPERIENCE } from '../content';
 import { markCompleted } from '../state/progress';
@@ -30,100 +22,22 @@ import { placeDesignTreasures } from '../entities/DesignTreasures';
 import { treasureCounter } from '../ui/TreasureCounter';
 import { bidi, PIXEL_FONT, t } from '../i18n';
 
-const MAP_COLS = 150;
-const MAP_ROWS = 28;
-const GROUND_ROW = MAP_ROWS - 3;
+const TILE = 32;
+/** the world is at least this tall, so platforms fit on short screens (the camera scrolls) */
+const MIN_WORLD_HEIGHT = 640;
+/** ground strip thickness, in tiles */
+const GROUND_TILES = 2;
 
-/** relative parallax scroll speed per background layer, back to front */
-const PARALLAX_FACTORS = [0.05, 0.15, 0.3, 0.5, 0.7];
-const STRINGSTAR_FACTORS = [0.6, 0.75, 0.85];
-
-const PLAYER_ATTACK_DAMAGE = 15;
-const PLAYER_ATTACK_RANGE = 46;
+const ATTACK_REACH = 52;
+const BOSS_ATTACK_REACH = 66;
+const STOMP_DAMAGE = 25;
+const BOSS_STOMP_DAMAGE = 12;
 const TREASURE_TRIGGER_DISTANCE = 40;
-const BOSS_TRIGGER_DISTANCE = 170;
-/** keep the last stretch of the map clear of enemies/platforms so the boss + treasure approach feels calm */
-const TREASURE_ZONE_COLS = 8;
+const BOSS_TRIGGER_DISTANCE = 220;
+const RESPAWN_DELAY_MS = 1200;
 
-type GroundCollider = Phaser.Tilemaps.TilemapLayer | Phaser.Physics.Arcade.StaticGroup;
-type Platform = [x0: number, x1: number, row: number];
-
-function generatePlatforms(mapCols: number, groundRow: number): Platform[] {
-  const heights = [groundRow - 3, groundRow - 5, groundRow - 4, groundRow - 6];
-  const usableEnd = mapCols - TREASURE_ZONE_COLS - 6;
-  const platforms: Platform[] = [];
-  let i = 0;
-  for (let start = 6; start < usableEnd; start += 12) {
-    const len = 4 + (i % 3);
-    platforms.push([start, Math.min(start + len, usableEnd), heights[i % heights.length]]);
-    i++;
-  }
-  return platforms;
-}
-
-/** Builds a floor spanning the whole map plus a run of floating platforms (Tilemap-mode tilesets only). */
-function buildLevelData(groundTile: number, fillTile: number, platforms: Platform[]): number[][] {
-  const data: number[][] = Array.from({ length: MAP_ROWS }, () =>
-    new Array<number>(MAP_COLS).fill(-1),
-  );
-
-  for (let x = 0; x < MAP_COLS; x++) {
-    data[GROUND_ROW][x] = groundTile;
-    for (let y = GROUND_ROW + 1; y < MAP_ROWS; y++) {
-      data[y][x] = fillTile;
-    }
-  }
-
-  for (const [x0, x1, y] of platforms) {
-    for (let x = x0; x <= x1; x++) {
-      data[y][x] = groundTile;
-    }
-  }
-
-  return data;
-}
-
-interface EnemySpawnPoint {
-  col: number;
-  row: number;
-  tier: 1 | 2 | 3;
-  patrolRangeCols: number;
-}
-
-function tierForProgress(progress: number): 1 | 2 | 3 {
-  if (progress < 0.4) return 1;
-  if (progress < 0.75) return 2;
-  return 3;
-}
-
-function generateEnemySpawns(
-  mapCols: number,
-  groundRow: number,
-  platforms: Platform[],
-): EnemySpawnPoint[] {
-  const spawns: EnemySpawnPoint[] = [];
-  const usableEnd = mapCols - TREASURE_ZONE_COLS - 3; // leave the boss's post clear too
-
-  for (let col = 16; col < usableEnd; col += 13) {
-    spawns.push({ col, row: groundRow, tier: tierForProgress(col / mapCols), patrolRangeCols: 3 });
-  }
-
-  platforms.forEach((platform, i) => {
-    if (i % 3 === 2) return; // skip every 3rd platform so it isn't overcrowded
-    const [x0, x1, row] = platform;
-    const midCol = Math.floor((x0 + x1) / 2);
-    if (midCol >= usableEnd) return;
-    const halfWidthCols = (x1 - x0) / 2;
-    spawns.push({
-      col: midCol,
-      row,
-      tier: tierForProgress(midCol / mapCols),
-      patrolRangeCols: Math.max(1, halfWidthCols - 0.75),
-    });
-  });
-
-  return spawns;
-}
+const CALM: CombatTuning = { damageScale: 0.6, speedScale: 1, windupMs: 450 };
+const CHALLENGE: CombatTuning = { damageScale: 1.4, speedScale: 1.2, windupMs: 300 };
 
 function contentFor(level: LevelConfig): TreasureContent {
   switch (level.lootContentKey) {
@@ -136,12 +50,29 @@ function contentFor(level: LevelConfig): TreasureContent {
   }
 }
 
+interface BgLayer {
+  sprite: Phaser.GameObjects.TileSprite;
+  factor: number;
+  key: string;
+}
+
 export class LevelScene extends Phaser.Scene {
   private levelId!: string;
   private level!: LevelConfig;
+  private layout!: LevelLayout;
+  private env!: EnvironmentDef;
+  private tuning!: CombatTuning;
+  private rnd!: Phaser.Math.RandomDataGenerator;
+
+  private worldWidth = 0;
+  private worldHeight = 0;
+  private groundTop = 0;
+
   private player!: Player;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private pauseKey!: Phaser.Input.Keyboard.Key;
+  private ground!: Phaser.Physics.Arcade.StaticGroup;
+  private platforms!: Phaser.Physics.Arcade.StaticGroup;
   private enemies: Enemy[] = [];
   private boss: Boss | null = null;
   private bossTriggered = false;
@@ -149,16 +80,14 @@ export class LevelScene extends Phaser.Scene {
   private bossHealthBar: Phaser.GameObjects.Image | null = null;
   private bossNameText: Phaser.GameObjects.Text | null = null;
   private heartHealth!: HeartHealth;
-  private bgLayers: Array<{
-    sprite: Phaser.GameObjects.TileSprite;
-    factor: number;
-    textureKey: string;
-  }> = [];
+  private bgLayers: BgLayer[] = [];
+  private wash: Phaser.GameObjects.Rectangle | null = null;
   private treasureSprite: Phaser.GameObjects.Sprite | null = null;
   private treasureCollected = false;
   private signs: Array<{ sprite: Phaser.GameObjects.Image; lines: DialogueLine[] }> = [];
   private signPrompt!: Phaser.GameObjects.Text;
-  private interactKey!: Phaser.Input.Keyboard.Key;
+  private interactPressed = false;
+  private checkpointX = TILE * 3;
 
   constructor() {
     super('Level');
@@ -167,93 +96,72 @@ export class LevelScene extends Phaser.Scene {
   create(data: { levelId: string }): void {
     this.levelId = data.levelId;
     this.level = LEVELS.find((l) => l.id === this.levelId) ?? LEVELS[0];
+    this.layout = LAYOUTS[this.level.id] ?? LAYOUTS.home;
+    this.env = ENVIRONMENTS[this.layout.environment];
+    this.tuning = getSettings().challenge ? CHALLENGE : CALM;
+    this.rnd = new Phaser.Math.RandomDataGenerator([this.level.id]);
+
     this.enemies = [];
     this.bgLayers = [];
+    this.wash = null;
     this.boss = null;
     this.bossTriggered = false;
     this.bossDefeated = false;
     this.treasureSprite = null;
     this.treasureCollected = false;
     this.signs = [];
+    this.interactPressed = false;
+    this.checkpointX = TILE * 3;
 
-    const tilesetDef = TILESETS[this.level.tileset];
-    const tileSize = tilesetDef.tileSize;
+    this.worldWidth = this.layout.cols * TILE;
+    this.worldHeight = Math.max(this.scale.height, MIN_WORLD_HEIGHT);
+    this.groundTop = this.worldHeight - GROUND_TILES * TILE;
 
-    this.createParallaxBackground(this.level.tileset);
-
-    const platforms = generatePlatforms(MAP_COLS, GROUND_ROW);
-    const groundCollider = this.buildGround(tilesetDef, platforms);
-
-    const mapWidthPx = MAP_COLS * tileSize;
-    const mapHeightPx = MAP_ROWS * tileSize;
-
-    this.scatterDecor(tileSize, mapWidthPx, platforms);
-    this.createTreasure(tileSize);
-    this.createSigns(tileSize, mapWidthPx);
+    this.cameras.main.setBackgroundColor(this.env.sky);
+    this.createBackdrop();
+    this.buildGround();
+    this.buildPlatforms();
+    this.placeProps();
+    this.createTreasure();
+    this.createSigns();
 
     const character = selectedCharacter(getSettings().hero);
-    this.player = new Player(this, tileSize * 2, tileSize * (GROUND_ROW - 4), character);
+    this.player = new Player(this, TILE * 3, this.groundTop - 60, character);
     this.player.setDepth(2);
-    this.player.on('attack', () => this.handlePlayerAttack());
-    this.player.on('death', () => this.heartHealth.playDeath());
+    this.player.on('attack', (e: AttackEvent) => this.handlePlayerAttack(e));
+    this.player.on('death', () => this.handlePlayerDeath());
     this.player.onHealthChange = (hp, max) => this.heartHealth.setHealthRatio(hp / max);
+    this.physics.add.collider(this.player, this.ground);
+    this.physics.add.collider(this.player, this.platforms);
 
-    this.physics.add.collider(this.player, groundCollider);
-
-    // two design treasures per chapter, floating a jump above the ground
     placeDesignTreasures(
       this,
       this.level.id,
-      [
-        { x: tileSize * 34, y: tileSize * GROUND_ROW - 78 },
-        { x: tileSize * 98, y: tileSize * GROUND_ROW - 78 },
-      ],
+      this.layout.treasures.map((p) => ({ x: p.col * TILE, y: this.groundTop - p.h * TILE })),
       () => this.player,
     );
     treasureCounter.show();
 
-    this.spawnEnemies(
-      generateEnemySpawns(MAP_COLS, GROUND_ROW, platforms),
-      this.level.enemyIds,
-      tileSize,
-      groundCollider,
-    );
-    this.createBoss(tileSize, groundCollider);
+    this.spawnEnemies();
+    this.createBoss();
+    this.createParticles();
 
-    this.physics.world.setBounds(0, 0, mapWidthPx, mapHeightPx);
-    this.cameras.main.setBounds(0, 0, mapWidthPx, mapHeightPx);
+    this.physics.world.setBounds(0, 0, this.worldWidth, this.worldHeight);
+    this.cameras.main.setBounds(0, 0, this.worldWidth, this.worldHeight);
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+    this.cameras.main.setFollowOffset(0, 40);
 
-    this.add
-      .text(16, 16, bidi(t('ch.header', { n: this.level.chapter, name: this.level.navLabel })), {
-        fontFamily: PIXEL_FONT,
-        fontSize: '18px',
-        color: '#fff6e6',
-        stroke: '#2e1c12',
-        strokeThickness: 4,
-      })
-      .setScrollFactor(0)
-      .setDepth(1000);
-
-    this.heartHealth = new HeartHealth(this, 16, 44);
-
-    this.bossHealthBar = this.add
-      .image(this.scale.width / 2, 20, healthBarKey(1))
-      .setOrigin(0.5, 0)
-      .setScrollFactor(0)
-      .setDepth(1000)
-      .setScale(4)
-      .setVisible(false);
-    this.bossNameText = this.add
-      .text(this.scale.width / 2, 4, 'BOSS', { fontSize: '12px', color: '#ff8888' })
-      .setOrigin(0.5, 0)
-      .setScrollFactor(0)
-      .setDepth(1000)
-      .setVisible(false);
+    this.createHud();
 
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.pauseKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
-    this.interactKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.E);
+    // physical key (code), so E works on Arabic and other non-Latin layouts too
+    const onKey = (ev: KeyboardEvent) => {
+      if ((ev.code === 'KeyE' || ev.code === 'Enter') && !dialogueBox.isOpen && this.scene.isActive()) {
+        this.interactPressed = true;
+      }
+    };
+    window.addEventListener('keydown', onKey);
 
     const introKey = `pixelquest:intro:${this.level.id}`;
     if (!localStorage.getItem(introKey)) {
@@ -263,6 +171,7 @@ export class LevelScene extends Phaser.Scene {
 
     this.scale.on('resize', this.handleResize, this);
     this.events.once('shutdown', () => {
+      window.removeEventListener('keydown', onKey);
       this.scale.off('resize', this.handleResize, this);
       treasureCounter.hide();
     });
@@ -276,45 +185,210 @@ export class LevelScene extends Phaser.Scene {
 
     this.player.update(this.cursors);
     this.checkSignProximity();
+    this.interactPressed = false;
 
     this.enemies = this.enemies.filter((enemy) => enemy.active);
-    for (const enemy of this.enemies) {
-      enemy.update(this.player.x, this.player.y);
-    }
+    for (const enemy of this.enemies) enemy.update(this.player.x, this.player.y);
 
-    if (this.boss?.active) {
-      this.boss.update(this.player.x, this.player.y);
-    }
+    if (this.boss?.active) this.boss.update(this.player.x, this.player.y);
     this.checkBossProximity();
 
+    const scrollX = this.cameras.main.scrollX;
     for (const { sprite, factor } of this.bgLayers) {
-      sprite.tilePositionX = this.cameras.main.scrollX * factor;
+      sprite.tilePositionX = (scrollX * factor) / sprite.tileScaleX;
     }
 
     this.checkTreasureProximity();
   }
 
-  private createSigns(tileSize: number, mapWidthPx: number): void {
+  // ---------------------------------------------------------------- world
+
+  private createBackdrop(): void {
+    const { width, height } = this.scale;
+    this.env.layers.forEach((layer, i) => {
+      const sprite = this.add
+        .tileSprite(0, 0, width, height, layer.key)
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+        .setDepth(-100 + i);
+      if (layer.additive) sprite.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.7);
+      this.bgLayers.push({ sprite, factor: layer.factor, key: layer.key });
+      this.fitLayer(sprite, layer.key);
+    });
+
+    if (this.env.wash) {
+      this.wash = this.add
+        .rectangle(0, 0, width, height, this.env.wash.color, this.env.wash.alpha)
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+        .setDepth(-60);
+    }
+  }
+
+  private fitLayer(sprite: Phaser.GameObjects.TileSprite, key: string): void {
+    const source = this.textures.get(key).getSourceImage();
+    const scale = this.scale.height / source.height;
+    sprite.setTileScale(scale, scale);
+  }
+
+  private addSolid(group: Phaser.Physics.Arcade.StaticGroup, x: number, y: number, w: number, h: number) {
+    const zone = this.add.zone(x + w / 2, y + h / 2, w, h);
+    group.add(zone);
+    return zone;
+  }
+
+  private buildGround(): void {
+    const g = this.env.ground;
+    const fillHeight = this.worldHeight - this.groundTop - TILE;
+    if (g.kind === 'sheet') {
+      this.add.tileSprite(0, this.groundTop, this.worldWidth, TILE, g.key, g.top).setOrigin(0, 0).setDepth(1);
+      this.add
+        .tileSprite(0, this.groundTop + TILE, this.worldWidth, fillHeight, g.key, g.fill)
+        .setOrigin(0, 0)
+        .setDepth(1);
+    } else {
+      this.add.tileSprite(0, this.groundTop, this.worldWidth, TILE, g.top).setOrigin(0, 0).setDepth(1);
+      this.add.tileSprite(0, this.groundTop + TILE, this.worldWidth, fillHeight, g.fill).setOrigin(0, 0).setDepth(1);
+    }
+
+    this.ground = this.physics.add.staticGroup();
+    this.addSolid(this.ground, 0, this.groundTop, this.worldWidth, this.worldHeight - this.groundTop);
+  }
+
+  /** Floating platforms are one-way: jump up through them, land on top. */
+  private buildPlatforms(): void {
+    this.platforms = this.physics.add.staticGroup();
+    const g = this.env.ground;
+
+    for (const [x0, x1, h] of this.layout.platforms) {
+      const left = x0 * TILE;
+      const width = (x1 - x0 + 1) * TILE;
+      const top = this.groundTop - h * TILE;
+
+      if (g.kind === 'sheet') {
+        const [l, m, r] = g.platform;
+        this.add.image(left, top, g.key, l).setOrigin(0, 0).setDepth(1);
+        if (width > TILE * 2) {
+          this.add.tileSprite(left + TILE, top, width - TILE * 2, TILE, g.key, m).setOrigin(0, 0).setDepth(1);
+        }
+        this.add.image(left + width - TILE, top, g.key, r).setOrigin(0, 0).setDepth(1);
+      } else {
+        this.add.tileSprite(left, top, width, TILE, g.platform).setOrigin(0, 0).setDepth(1);
+      }
+
+      const zone = this.addSolid(this.platforms, left, top, width, 12);
+      const body = zone.body as Phaser.Physics.Arcade.StaticBody;
+      body.checkCollision.down = false;
+      body.checkCollision.left = false;
+      body.checkCollision.right = false;
+    }
+  }
+
+  /** Seeded scenery, so a chapter always looks the same. */
+  private placeProps(): void {
+    const props = this.env.props;
+    if (props.length === 0) return;
+    const back = props.filter((p) => !p.front);
+    const front = props.filter((p) => p.front);
+    const end = this.worldWidth - TILE * 14;
+
+    const put = (def: (typeof props)[number], x: number, depth: number) => {
+      const obj = def.frame ? this.add.sprite(x, 0, def.key, 0) : this.add.image(x, 0, def.key);
+      obj.setOrigin(0.5, 1).setScale(def.scale).setDepth(depth);
+      obj.y = this.groundTop + (def.foot ?? 0) * def.scale;
+      if (this.rnd.frac() < 0.5) obj.setFlipX(true);
+    };
+
+    if (back.length) {
+      for (let x = TILE * 6; x < end; x += this.rnd.between(TILE * 4, TILE * 8)) {
+        put(this.rnd.pick(back), x, 0.5);
+      }
+    }
+    if (front.length) {
+      for (let x = TILE * 9; x < end; x += this.rnd.between(TILE * 7, TILE * 13)) {
+        put(this.rnd.pick(front), x, 3);
+      }
+    }
+  }
+
+  private createParticles(): void {
+    if (getSettings().reducedMotion) return;
+    const { width, height } = this.scale;
+    const kind = this.env.particles;
+
+    const key = `pq-particle-${kind}`;
+    if (!this.textures.exists(key)) {
+      const g = this.make.graphics({ x: 0, y: 0 }, false);
+      if (kind === 'leaves') g.fillStyle(0xffffff).fillRect(0, 1, 5, 2).fillRect(1, 0, 3, 4);
+      else g.fillStyle(0xffffff).fillRect(0, 0, 3, 3);
+      g.generateTexture(key, 5, 4);
+      g.destroy();
+    }
+
+    const config: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig =
+      kind === 'leaves'
+        ? {
+            x: { min: 0, max: width },
+            y: -10,
+            speedX: { min: -40, max: 10 },
+            speedY: { min: 25, max: 55 },
+            rotate: { min: 0, max: 360 },
+            scale: { min: 1, max: 1.6 },
+            tint: [0xe8a23c, 0xc8642a, 0xf2c45a],
+            lifespan: 14000,
+            frequency: 420,
+          }
+        : kind === 'embers'
+          ? {
+              x: { min: 0, max: width },
+              y: height + 6,
+              speedX: { min: -12, max: 12 },
+              speedY: { min: -60, max: -25 },
+              scale: { start: 1.3, end: 0.3 },
+              alpha: { start: 0.9, end: 0 },
+              tint: [0xff9a3c, 0xffc860],
+              blendMode: Phaser.BlendModes.ADD,
+              lifespan: 7000,
+              frequency: 260,
+            }
+          : {
+              x: { min: 0, max: width },
+              y: { min: height * 0.25, max: height * 0.9 },
+              speedX: { min: -14, max: 14 },
+              speedY: { min: -14, max: 8 },
+              scale: { min: 0.8, max: 1.4 },
+              alpha: { start: 0, end: 1, ease: 'Sine.easeInOut', yoyo: true } as never,
+              tint: [0xd8ff8a, 0xfff2a0],
+              blendMode: Phaser.BlendModes.ADD,
+              lifespan: 4200,
+              frequency: 240,
+            };
+
+    this.add.particles(0, 0, key, config).setScrollFactor(0).setDepth(kind === 'leaves' ? 4 : -40);
+  }
+
+  // ---------------------------------------------------------------- signs & checkpoints
+
+  private createSigns(): void {
     if (!this.textures.exists('pq-sign')) {
       const g = this.make.graphics({ x: 0, y: 0 }, false);
-      g.fillStyle(0x2e1c12).fillRect(12, 14, 6, 22); // post outline
-      g.fillStyle(0x6b4226).fillRect(13, 14, 4, 22); // post
-      g.fillStyle(0x2e1c12).fillRect(0, 0, 30, 18); // board outline
-      g.fillStyle(0x9a6a3c).fillRect(1, 1, 28, 16); // board
-      g.fillStyle(0xc08a52).fillRect(3, 3, 24, 2).fillRect(3, 8, 18, 2).fillRect(3, 13, 22, 2); // writing
+      g.fillStyle(0x2e1c12).fillRect(12, 14, 6, 22);
+      g.fillStyle(0x6b4226).fillRect(13, 14, 4, 22);
+      g.fillStyle(0x2e1c12).fillRect(0, 0, 30, 18);
+      g.fillStyle(0x9a6a3c).fillRect(1, 1, 28, 16);
+      g.fillStyle(0xc08a52).fillRect(3, 3, 24, 2).fillRect(3, 8, 18, 2).fillRect(3, 13, 22, 2);
       g.generateTexture('pq-sign', 30, 36);
       g.destroy();
     }
 
     const allLines = signsFor(this.level);
-    const startX = tileSize * 8;
-    const endX = mapWidthPx - tileSize * (TREASURE_ZONE_COLS + 8);
+    const startX = TILE * 7;
+    const endX = this.worldWidth - TILE * 18;
     const step = allLines.length > 1 ? (endX - startX) / (allLines.length - 1) : 0;
-    const groundY = GROUND_ROW * tileSize;
 
     allLines.forEach((lines, i) => {
       const sprite = this.add
-        .image(startX + step * i, groundY, 'pq-sign')
+        .image(startX + step * i, this.groundTop, 'pq-sign')
         .setOrigin(0.5, 1)
         .setScale(1.5)
         .setDepth(1.5);
@@ -335,6 +409,13 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private checkSignProximity(): void {
+    for (const s of this.signs) {
+      if (s.sprite.x > this.checkpointX && this.player.x > s.sprite.x && !this.player.dead) {
+        this.checkpointX = s.sprite.x;
+        this.floatText(s.sprite.x, s.sprite.y - 70, t('combat.checkpoint'), '#ffe27a');
+      }
+    }
+
     const near = this.signs.find(
       (s) => Math.abs(s.sprite.x - this.player.x) < 40 && Math.abs(s.sprite.y - this.player.y) < 90,
     );
@@ -343,9 +424,7 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
     this.signPrompt.setPosition(near.sprite.x, near.sprite.y - near.sprite.displayHeight - 6).setVisible(true);
-    if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
-      this.openDialogue(near.lines);
-    }
+    if (this.interactPressed) this.openDialogue(near.lines);
   }
 
   private openDialogue(lines: DialogueLine[]): void {
@@ -372,88 +451,156 @@ export class LevelScene extends Phaser.Scene {
     });
   }
 
-  private buildGround(tilesetDef: TilesetDef, platforms: Platform[]): GroundCollider {
-    const tileSize = tilesetDef.tileSize;
+  // ---------------------------------------------------------------- combat
 
-    if (tilesetDef.mode === 'tilemap') {
-      const layout = buildLevelData(tilesetDef.groundTileIndex, tilesetDef.fillTileIndex, platforms);
-      const map = this.make.tilemap({ data: layout, tileWidth: tileSize, tileHeight: tileSize });
-      const tileset = map.addTilesetImage(tilesetDef.key, tilesetDef.key, tileSize, tileSize, 0, 0);
-      if (!tileset) throw new Error(`Failed to load tileset image for "${tilesetDef.key}"`);
-      // Phaser 4: createLayer can return a GPU layer; we use the default CPU layer for arcade collisions.
-      const layer = map.createLayer(0, tileset, 0, 0) as Phaser.Tilemaps.TilemapLayer | null;
-      if (!layer) throw new Error('Failed to create ground layer');
-      layer.setCollisionByExclusion([-1]);
-      layer.setDepth(0);
-      return layer;
-    }
-
-    const group = this.physics.add.staticGroup();
-    const half = tileSize / 2;
-    for (let x = 0; x < MAP_COLS; x++) {
-      group.create(x * tileSize + half, GROUND_ROW * tileSize + half, tilesetDef.groundTile.key);
-      for (let y = GROUND_ROW + 1; y < MAP_ROWS; y++) {
-        group.create(x * tileSize + half, y * tileSize + half, tilesetDef.fillTile.key);
-      }
-    }
-    for (const [x0, x1, row] of platforms) {
-      for (let x = x0; x <= x1; x++) {
-        group.create(x * tileSize + half, row * tileSize + half, tilesetDef.groundTile.key);
-      }
-    }
-    return group;
-  }
-
-  private spawnEnemies(
-    spawnPoints: EnemySpawnPoint[],
-    enemyIds: string[],
-    tileSize: number,
-    groundCollider: GroundCollider,
-  ): void {
-    for (const point of spawnPoints) {
-      const candidates = getEnemiesByTier(point.tier).filter((e) => enemyIds.includes(e.id));
+  private spawnEnemies(): void {
+    const challenge = getSettings().challenge;
+    for (const spot of this.layout.enemies) {
+      if (spot.challenge && !challenge) continue;
+      const candidates = getEnemiesByTier(spot.tier).filter((e) => this.level.enemyIds.includes(e.id));
       if (candidates.length === 0) continue;
-      const def = Phaser.Math.RND.pick(candidates);
-      const x = point.col * tileSize;
-      const y = tileSize * (point.row - 4);
-      const patrolRangePx = point.patrolRangeCols * tileSize;
+      const def = this.rnd.pick(candidates);
+      const h = spot.h ?? 0;
+      const x = spot.col * TILE;
+      const y = this.groundTop - h * TILE - 40;
 
-      const enemy = new Enemy(this, x, y, def, patrolRangePx);
+      let patrol = TILE * 3;
+      if (h > 0) {
+        const p = this.layout.platforms.find(([x0, x1, ph]) => ph === h && spot.col >= x0 && spot.col <= x1 + 1);
+        if (p) patrol = Math.max(TILE * 0.5, ((p[1] - p[0] + 1) / 2 - 0.75) * TILE);
+      }
+
+      const enemy = new Enemy(this, x, y, def, this.tuning, patrol);
       enemy.setDepth(2);
-      enemy.onDealDamage = (amount) => this.player.takeDamage(amount);
-      this.physics.add.collider(enemy, groundCollider);
-      this.physics.add.collider(enemy, this.player);
+      this.standOn(enemy, this.groundTop - h * TILE);
+      enemy.onStrike = (e, reach, damage) => this.resolveStrike(e, reach, damage, 48);
+      this.physics.add.collider(enemy, this.ground);
+      this.physics.add.collider(enemy, this.platforms);
+      this.physics.add.overlap(this.player, enemy, () => this.tryStomp(enemy));
       this.enemies.push(enemy);
     }
   }
 
-  private createBoss(tileSize: number, groundCollider: GroundCollider): void {
+  /** Moves a sprite so its physics body starts just above `surfaceY` (big sprites would spawn inside the ground). */
+  private standOn(sprite: Phaser.Physics.Arcade.Sprite, surfaceY: number): void {
+    const body = sprite.body as Phaser.Physics.Arcade.Body;
+    // body offset is measured from the sprite's top-left; the body hasn't synced yet on the spawn frame
+    const bodyBottomOffset = body.offset.y + body.height - sprite.displayOriginY * sprite.scaleY;
+    body.reset(sprite.x, surfaceY - bodyBottomOffset - 2);
+  }
+
+  /** The attacker swung; the player is hit only if still in reach (stepping back works). */
+  private resolveStrike(attacker: Phaser.GameObjects.Sprite, reach: number, damage: number, height: number): void {
+    if (this.player.dead) return;
+    const dx = Math.abs(this.player.x - attacker.x);
+    const dy = Math.abs(this.player.y - attacker.y);
+    if (dx <= reach && dy <= height) this.player.takeDamage(damage, attacker.x);
+  }
+
+  private tryStomp(enemy: Enemy): void {
+    if (enemy.isDead || !this.player.falling) return;
+    const pb = this.player.body as Phaser.Physics.Arcade.Body;
+    const eb = enemy.body as Phaser.Physics.Arcade.Body;
+    if (pb.bottom > eb.top + 14) return;
+    enemy.takeDamage(STOMP_DAMAGE, Math.sign(enemy.x - this.player.x) || 1, 60);
+    this.player.bounce();
+    this.floatText(enemy.x, eb.top - 6, String(STOMP_DAMAGE), '#ffe27a');
+    this.impact(60, 0.002);
+  }
+
+  private handlePlayerAttack(e: AttackEvent): void {
+    let landed = false;
+    const inFront = (x: number, reach: number) => {
+      const dx = (x - this.player.x) * e.facing;
+      return dx >= -10 && dx <= reach;
+    };
+
+    for (const enemy of this.enemies) {
+      if (!enemy.active || enemy.isDead) continue;
+      if (!inFront(enemy.x, ATTACK_REACH) || Math.abs(enemy.y - this.player.y) > 44) continue;
+      enemy.takeDamage(e.damage, e.facing, e.knock);
+      this.floatText(enemy.x, enemy.y - 30, String(e.damage), e.step === 2 ? '#ffb347' : '#fff6e6');
+      landed = true;
+    }
+
+    if (this.boss?.active && this.boss.isActive) {
+      if (inFront(this.boss.x, BOSS_ATTACK_REACH) && Math.abs(this.boss.y - this.player.y) <= 60) {
+        this.boss.takeDamage(e.damage, e.facing, e.step === 2);
+        this.floatText(this.boss.x, this.boss.y - 50, String(e.damage), e.step === 2 ? '#ffb347' : '#fff6e6');
+        landed = true;
+      }
+    }
+
+    if (landed && e.step === 2) this.impact(90, 0.004);
+  }
+
+  private impact(duration: number, intensity: number): void {
+    if (!getSettings().reducedMotion) this.cameras.main.shake(duration, intensity);
+  }
+
+  private floatText(x: number, y: number, text: string, color: string): void {
+    const label = this.add
+      .text(x, y, bidi(text), {
+        fontFamily: PIXEL_FONT,
+        fontSize: '16px',
+        color,
+        stroke: '#2e1c12',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(20);
+    this.tweens.add({
+      targets: label,
+      y: y - 28,
+      alpha: 0,
+      duration: 700,
+      ease: 'Cubic.easeOut',
+      onComplete: () => label.destroy(),
+    });
+  }
+
+  private handlePlayerDeath(): void {
+    this.heartHealth.playDeath();
+    this.time.delayedCall(RESPAWN_DELAY_MS, () => {
+      this.player.revive(this.checkpointX + 20, this.groundTop - 60);
+      this.cameras.main.flash(250, 255, 246, 230);
+    });
+  }
+
+  private createBoss(): void {
     const def = getBossDef(this.level.bossId);
-    const col = MAP_COLS - TREASURE_ZONE_COLS - 3;
-    const boss = new Boss(this, col * tileSize, tileSize * (GROUND_ROW - 4), def);
+    const x = (this.layout.cols - 11) * TILE;
+    const boss = new Boss(this, x, this.groundTop - 80, def, this.tuning);
     boss.setDepth(2);
-    boss.onDealDamage = (amount) => this.player.takeDamage(amount);
+    this.standOn(boss, this.groundTop);
+    boss.onStrike = (b, reach, damage) => this.resolveStrike(b, reach, damage, 80);
     boss.onHealthChange = (hp, max) => this.updateBossHealthBar(hp, max);
+    boss.onPhaseChange = () => {
+      this.impact(260, 0.006);
+      this.bossNameText?.setColor('#ff5a4a');
+    };
     boss.onDefeated = () => {
       this.bossDefeated = true;
       this.bossHealthBar?.setVisible(false);
       this.bossNameText?.setVisible(false);
+      this.impact(300, 0.006);
     };
 
-    this.physics.add.collider(boss, groundCollider);
-    this.physics.add.collider(boss, this.player);
+    this.physics.add.collider(boss, this.ground);
+    this.physics.add.collider(boss, this.player, () => {
+      const pb = this.player.body as Phaser.Physics.Arcade.Body;
+      if (boss.isActive && pb.touching.down) {
+        boss.takeDamage(BOSS_STOMP_DAMAGE, Math.sign(boss.x - this.player.x) || 1, true);
+        this.floatText(boss.x, boss.y - 50, String(BOSS_STOMP_DAMAGE), '#ffe27a');
+        this.player.bounce();
+      }
+    });
     this.boss = boss;
   }
 
   private checkBossProximity(): void {
     if (!this.boss || this.bossTriggered) return;
-    const dist = Phaser.Math.Distance.Between(
-      this.player.x,
-      this.player.y,
-      this.boss.x,
-      this.boss.y,
-    );
-    if (dist <= BOSS_TRIGGER_DISTANCE) {
+    if (Math.abs(this.player.x - this.boss.x) <= BOSS_TRIGGER_DISTANCE) {
       this.bossTriggered = true;
       this.boss.activate();
       this.bossHealthBar?.setVisible(true);
@@ -471,32 +618,11 @@ export class LevelScene extends Phaser.Scene {
     this.bossHealthBar?.setTexture(healthBarKey(frame));
   }
 
-  private handlePlayerAttack(): void {
-    const facingRight = !this.player.flipX;
+  // ---------------------------------------------------------------- treasure & HUD
 
-    for (const enemy of this.enemies) {
-      if (!enemy.active) continue;
-      const dx = enemy.x - this.player.x;
-      if (Math.abs(dx) > PLAYER_ATTACK_RANGE) continue;
-      if (Math.abs(enemy.y - this.player.y) > 40) continue;
-      if ((facingRight && dx < 0) || (!facingRight && dx > 0)) continue;
-      enemy.takeDamage(PLAYER_ATTACK_DAMAGE);
-    }
-
-    if (this.boss?.active && this.boss.isActive) {
-      const dx = this.boss.x - this.player.x;
-      const inRange = Math.abs(dx) <= PLAYER_ATTACK_RANGE && Math.abs(this.boss.y - this.player.y) <= 50;
-      const facingBoss = !((facingRight && dx < 0) || (!facingRight && dx > 0));
-      if (inRange && facingBoss) {
-        this.boss.takeDamage(PLAYER_ATTACK_DAMAGE);
-      }
-    }
-  }
-
-  private createTreasure(tileSize: number): void {
-    const treasureCol = MAP_COLS - TREASURE_ZONE_COLS / 2;
-    const x = treasureCol * tileSize;
-    const y = GROUND_ROW * tileSize;
+  private createTreasure(): void {
+    const x = (this.layout.cols - 4) * TILE;
+    const y = this.groundTop;
 
     if (!this.anims.exists('treasure-open')) {
       this.anims.create({
@@ -507,35 +633,15 @@ export class LevelScene extends Phaser.Scene {
       });
     }
 
-    const chest = this.add
-      .sprite(x, y, TREASURE_CHEST_KEY, 0)
-      .setOrigin(0.5, 1)
-      .setDepth(1)
-      .setScale(1.8);
-
-    this.tweens.add({
-      targets: chest,
-      y: y - 6,
-      duration: 700,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-
+    const chest = this.add.sprite(x, y, TREASURE_CHEST_KEY, 0).setOrigin(0.5, 1).setDepth(1.5).setScale(1.8);
+    this.tweens.add({ targets: chest, y: y - 6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.treasureSprite = chest;
   }
 
   private checkTreasureProximity(): void {
     if (this.treasureCollected || !this.treasureSprite || !this.bossDefeated) return;
-    const dist = Phaser.Math.Distance.Between(
-      this.player.x,
-      this.player.y,
-      this.treasureSprite.x,
-      this.treasureSprite.y,
-    );
-    if (dist <= TREASURE_TRIGGER_DISTANCE) {
-      this.handleTreasureReached();
-    }
+    const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, this.treasureSprite.x, this.treasureSprite.y);
+    if (dist <= TREASURE_TRIGGER_DISTANCE + 30) this.handleTreasureReached();
   }
 
   private handleTreasureReached(): void {
@@ -554,95 +660,50 @@ export class LevelScene extends Phaser.Scene {
     });
   }
 
-  private createParallaxBackground(tilesetId: string): void {
-    const { width, height } = this.cameras.main;
+  private createHud(): void {
+    this.add
+      .text(16, 16, bidi(t('ch.header', { n: this.level.chapter, name: this.level.navLabel })), {
+        fontFamily: PIXEL_FONT,
+        fontSize: '18px',
+        color: '#fff6e6',
+        stroke: '#2e1c12',
+        strokeThickness: 4,
+      })
+      .setScrollFactor(0)
+      .setDepth(1000);
 
-    backgroundLayersFor(tilesetId).forEach((layerDef, i) => {
-      const sprite = this.add
-        .tileSprite(0, 0, width, height, layerDef.key)
-        .setOrigin(0, 0)
-        .setScrollFactor(0)
-        .setDepth(-100 + i);
-      this.bgLayers.push({ sprite, factor: PARALLAX_FACTORS[i], textureKey: layerDef.key });
-      this.fitBackgroundLayer(sprite, layerDef.key);
-    });
+    this.heartHealth = new HeartHealth(this, 16, 44);
 
-    if (this.levelId === 'skills') {
-      STRINGSTAR_LAYERS.forEach((layerDef, i) => {
-        const sprite = this.add
-          .tileSprite(0, 0, width, height, layerDef.key)
-          .setOrigin(0, 0)
-          .setScrollFactor(0)
-          .setDepth(-95 + i);
-        this.bgLayers.push({ sprite, factor: STRINGSTAR_FACTORS[i], textureKey: layerDef.key });
-        this.fitBackgroundLayer(sprite, layerDef.key);
-      });
-    }
-  }
-
-  private fitBackgroundLayer(sprite: Phaser.GameObjects.TileSprite, textureKey: string): void {
-    const source = this.textures.get(textureKey).getSourceImage();
-    const scale = this.cameras.main.height / source.height;
-    sprite.setTileScale(scale, scale);
+    this.bossHealthBar = this.add
+      .image(this.scale.width / 2, 30, healthBarKey(1))
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0)
+      .setDepth(1000)
+      .setScale(4)
+      .setVisible(false);
+    this.bossNameText = this.add
+      .text(this.scale.width / 2, 8, bidi(t('boss.guardian', { name: this.level.navLabel })), {
+        fontFamily: PIXEL_FONT,
+        fontSize: '16px',
+        color: '#ffd9a0',
+        stroke: '#2e1c12',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0)
+      .setDepth(1000)
+      .setVisible(false);
   }
 
   private handleResize(): void {
-    const width = this.scale.width;
-    const height = this.scale.height;
+    const { width, height } = this.scale;
     this.cameras.main.setSize(width, height);
     for (const layer of this.bgLayers) {
       layer.sprite.setSize(width, height);
-      this.fitBackgroundLayer(layer.sprite, layer.textureKey);
+      this.fitLayer(layer.sprite, layer.key);
     }
+    this.wash?.setSize(width, height);
     this.bossHealthBar?.setX(width / 2);
     this.bossNameText?.setX(width / 2);
-  }
-
-  private scatterDecor(tileSize: number, mapWidthPx: number, platforms: Platform[]): void {
-    const groundTopY = GROUND_ROW * tileSize;
-    const playerSpawnClearance = tileSize * 4;
-    const decorEnd = mapWidthPx - tileSize * TREASURE_ZONE_COLS;
-
-    const groundPools =
-      this.level.tileset === 'seaport'
-        ? [SEAPORT_CARGO, SEAPORT_BOX, SEAPORT_FENCE, RPG_ITEMS]
-        : [RPG_ITEMS];
-
-    if (!this.anims.exists('coin-spin')) {
-      this.anims.create({
-        key: 'coin-spin',
-        frames: this.anims.generateFrameNumbers(ROTATING_COIN_KEY, {}),
-        frameRate: 8,
-        repeat: -1,
-      });
-    }
-
-    for (let x = playerSpawnClearance; x < decorEnd; ) {
-      const pool = Phaser.Math.RND.pick(groundPools);
-      const def = Phaser.Math.RND.pick(pool);
-      this.add.image(x, groundTopY, def.key).setOrigin(0.5, 1).setDepth(1);
-      x += Phaser.Math.Between(tileSize * 3, tileSize * 6);
-    }
-
-    const platformPool =
-      this.level.tileset === 'seaport'
-        ? [...SEAPORT_BOX, ...SEAPORT_FENCE, ...RPG_ITEMS]
-        : RPG_ITEMS;
-
-    for (const [x0, x1, row] of platforms) {
-      if (Phaser.Math.Between(0, 2) === 0) continue;
-      const midX = ((x0 + x1) / 2) * tileSize;
-      const topY = row * tileSize;
-      const def = Phaser.Math.RND.pick(platformPool);
-      this.add.image(midX, topY, def.key).setOrigin(0.5, 1).setDepth(1);
-    }
-
-    for (let x = playerSpawnClearance; x < decorEnd; x += Phaser.Math.Between(tileSize * 9, tileSize * 14)) {
-      this.add
-        .sprite(x, groundTopY - tileSize * 0.6, ROTATING_COIN_KEY, 0)
-        .setDepth(1)
-        .setScale(2.5)
-        .play('coin-spin');
-    }
   }
 }
