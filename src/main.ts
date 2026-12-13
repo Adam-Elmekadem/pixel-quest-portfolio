@@ -1,9 +1,14 @@
 import Phaser from 'phaser';
+import '@fontsource/pixelify-sans/400.css';
+import '@fontsource/pixelify-sans/600.css';
 import './ui/ui.css';
 import { BootScene } from './scenes/BootScene';
+import { TitleScene } from './scenes/TitleScene';
 import { LevelScene } from './scenes/LevelScene';
 import { levelSelectMenu } from './ui/LevelSelectMenu';
 import { mountQuickLinks } from './ui/QuickLinks';
+import { titleScreen } from './ui/TitleScreen';
+import { creditsPanel, optionsPanel } from './ui/InfoPanels';
 
 mountQuickLinks();
 
@@ -16,7 +21,7 @@ const game = new Phaser.Game({
     height: window.innerHeight,
   },
   pixelArt: true,
-  backgroundColor: '#0a0a12',
+  backgroundColor: '#1a120b',
   physics: {
     default: 'arcade',
     arcade: {
@@ -24,11 +29,25 @@ const game = new Phaser.Game({
       debug: false,
     },
   },
-  scene: [BootScene, LevelScene],
+  scene: [BootScene, TitleScene, LevelScene],
 });
 
-game.events.once('assetsReady', () => {
-  levelSelectMenu.show((levelId) => {
-    game.scene.start('Level', { levelId });
+function startLevel(levelId: string): void {
+  game.scene.stop('Title');
+  game.scene.start('Level', { levelId });
+}
+
+export function showTitle(): void {
+  game.scene.stop('Level');
+  if (!game.scene.isActive('Title')) game.scene.start('Title');
+  titleScreen.show({
+    onPlay: () => levelSelectMenu.show({ onSelectLevel: startLevel, onBack: showTitle }),
+    onPortfolio: () => {
+      window.location.href = 'portfolio.html';
+    },
+    onOptions: () => optionsPanel.show(),
+    onCredits: () => creditsPanel.show(),
   });
-});
+}
+
+game.events.once('assetsReady', showTitle);

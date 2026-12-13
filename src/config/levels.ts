@@ -8,8 +8,10 @@ export interface LevelConfig {
   bossId: string;
   /** which content module unlocks when this level's boss is beaten */
   lootContentKey: 'about' | 'skills' | 'experience';
-  /** id of the level that must be completed before this one unlocks (undefined = always unlocked) */
-  requires?: string;
+  /** chapter number shown on the chapter board */
+  chapter: number;
+  /** one line shown on the chapter board */
+  blurb: string;
 }
 
 export const LEVELS: LevelConfig[] = [
@@ -20,6 +22,8 @@ export const LEVELS: LevelConfig[] = [
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
     bossId: 'bosses/1',
     lootContentKey: 'about',
+    chapter: 1,
+    blurb: 'Who I am, where I come from and what drives me.',
   },
   {
     id: 'experience',
@@ -28,7 +32,8 @@ export const LEVELS: LevelConfig[] = [
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
     bossId: 'bosses/2',
     lootContentKey: 'experience',
-    requires: 'home',
+    chapter: 2,
+    blurb: 'Teaching, internships at SNRT and freelance design.',
   },
   {
     id: 'skills',
@@ -37,6 +42,7 @@ export const LEVELS: LevelConfig[] = [
     enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'],
     bossId: 'bosses/3',
     lootContentKey: 'skills',
-    requires: 'experience',
+    chapter: 3,
+    blurb: 'The tools I use, and the projects that prove it.',
   },
 ];

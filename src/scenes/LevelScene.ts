@@ -24,6 +24,8 @@ import { markCompleted } from '../state/progress';
 import { treasurePanel, type TreasureContent } from '../ui/TreasurePanel';
 import { pauseMenu } from '../ui/PauseMenu';
 import { levelSelectMenu } from '../ui/LevelSelectMenu';
+import { dialogueBox, type DialogueLine } from '../ui/DialogueBox';
+import { introFor, signsFor } from '../config/signs';
 
 const MAP_COLS = 150;
 const MAP_ROWS = 28;
@@ -151,6 +153,9 @@ export class LevelScene extends Phaser.Scene {
   }> = [];
   private treasureSprite: Phaser.GameObjects.Sprite | null = null;
   private treasureCollected = false;
+  private signs: Array<{ sprite: Phaser.GameObjects.Image; lines: DialogueLine[] }> = [];
+  private signPrompt!: Phaser.GameObjects.Text;
+  private interactKey!: Phaser.Input.Keyboard.Key;
 
   constructor() {
     super('Level');
@@ -166,6 +171,7 @@ export class LevelScene extends Phaser.Scene {
     this.bossDefeated = false;
     this.treasureSprite = null;
     this.treasureCollected = false;
+    this.signs = [];
 
     const tilesetDef = TILESETS[this.level.tileset];
     const tileSize = tilesetDef.tileSize;
@@ -180,6 +186,7 @@ export class LevelScene extends Phaser.Scene {
 
     this.scatterDecor(tileSize, mapWidthPx, platforms);
     this.createTreasure(tileSize);
+    this.createSigns(tileSize, mapWidthPx);
 
     const character = CHARACTERS.find((c) => c.id === DEFAULT_CHARACTER_ID)!;
     this.player = new Player(this, tileSize * 2, tileSize * (GROUND_ROW - 4), character);
@@ -203,7 +210,13 @@ export class LevelScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
 
     this.add
-      .text(16, 16, this.level.navLabel, { fontSize: '16px', color: '#39ff88' })
+      .text(16, 16, `Chapter ${this.level.chapter} · ${this.level.navLabel}`, {
+        fontFamily: 'Pixelify Sans, monospace',
+        fontSize: '18px',
+        color: '#fff6e6',
+        stroke: '#2e1c12',
+        strokeThickness: 4,
+      })
       .setScrollFactor(0)
       .setDepth(1000);
 
@@ -225,6 +238,13 @@ export class LevelScene extends Phaser.Scene {
 
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.pauseKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    this.interactKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.E);
+
+    const introKey = `pixelquest:intro:${this.level.id}`;
+    if (!localStorage.getItem(introKey)) {
+      localStorage.setItem(introKey, '1');
+      this.time.delayedCall(500, () => this.openDialogue(introFor(this.level)));
+    }
 
     this.scale.on('resize', this.handleResize, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.handleResize, this));
@@ -237,6 +257,7 @@ export class LevelScene extends Phaser.Scene {
     }
 
     this.player.update(this.cursors);
+    this.checkSignProximity();
 
     this.enemies = this.enemies.filter((enemy) => enemy.active);
     for (const enemy of this.enemies) {
@@ -253,6 +274,69 @@ export class LevelScene extends Phaser.Scene {
     }
 
     this.checkTreasureProximity();
+  }
+
+  private createSigns(tileSize: number, mapWidthPx: number): void {
+    if (!this.textures.exists('pq-sign')) {
+      const g = this.make.graphics({ x: 0, y: 0 }, false);
+      g.fillStyle(0x2e1c12).fillRect(12, 14, 6, 22); // post outline
+      g.fillStyle(0x6b4226).fillRect(13, 14, 4, 22); // post
+      g.fillStyle(0x2e1c12).fillRect(0, 0, 30, 18); // board outline
+      g.fillStyle(0x9a6a3c).fillRect(1, 1, 28, 16); // board
+      g.fillStyle(0xc08a52).fillRect(3, 3, 24, 2).fillRect(3, 8, 18, 2).fillRect(3, 13, 22, 2); // writing
+      g.generateTexture('pq-sign', 30, 36);
+      g.destroy();
+    }
+
+    const allLines = signsFor(this.level);
+    const startX = tileSize * 8;
+    const endX = mapWidthPx - tileSize * (TREASURE_ZONE_COLS + 8);
+    const step = allLines.length > 1 ? (endX - startX) / (allLines.length - 1) : 0;
+    const groundY = GROUND_ROW * tileSize;
+
+    allLines.forEach((lines, i) => {
+      const sprite = this.add
+        .image(startX + step * i, groundY, 'pq-sign')
+        .setOrigin(0.5, 1)
+        .setScale(1.5)
+        .setDepth(1.5);
+      this.signs.push({ sprite, lines });
+    });
+
+    this.signPrompt = this.add
+      .text(0, 0, 'E  read', {
+        fontFamily: 'Pixelify Sans, monospace',
+        fontSize: '14px',
+        color: '#3a2717',
+        backgroundColor: '#f2e2c0',
+        padding: { x: 6, y: 3 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(5)
+      .setVisible(false);
+  }
+
+  private checkSignProximity(): void {
+    const near = this.signs.find(
+      (s) => Math.abs(s.sprite.x - this.player.x) < 40 && Math.abs(s.sprite.y - this.player.y) < 90,
+    );
+    if (!near) {
+      this.signPrompt.setVisible(false);
+      return;
+    }
+    this.signPrompt.setPosition(near.sprite.x, near.sprite.y - near.sprite.displayHeight - 6).setVisible(true);
+    if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
+      this.openDialogue(near.lines);
+    }
+  }
+
+  private openDialogue(lines: DialogueLine[]): void {
+    if (dialogueBox.isOpen) return;
+    this.scene.pause();
+    void dialogueBox.say(lines).then(() => {
+      this.input.keyboard?.resetKeys();
+      this.scene.resume();
+    });
   }
 
   private openPauseMenu(): void {

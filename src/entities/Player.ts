@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getSettings } from '../state/settings';
 import { ANIMATION_NAMES, type CharacterDef } from '../config/characters';
 
 const LOOPING_ANIMATIONS = new Set(['idle', 'run', 'climb']);
@@ -70,6 +71,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   takeDamage(amount: number): void {
     if (this.isDead || this.scene.time.now < this.invulnerableUntil) return;
+    if (getSettings().assistMode) return;
 
     this.health = Math.max(0, this.health - amount);
     this.onHealthChange?.(this.health, MAX_HEALTH);
