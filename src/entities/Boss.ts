@@ -5,7 +5,7 @@ import { audio } from '../audio';
 
 const HURT_STUN_MS = 350;
 /** won't chase the player further than this from its guard post */
-const GUARD_LEASH = 220;
+const GUARD_LEASH = 330;
 
 export function textureKeyForBoss(def: BossDef, anim: string): string {
   return `boss-${def.id}-${anim}`;
@@ -28,7 +28,9 @@ export function preloadBoss(scene: Phaser.Scene, def: BossDef): void {
 }
 
 type BossMove = 'slash' | 'dash' | 'leap' | 'shoot';
-type BossState = 'dormant' | 'intro' | 'guard' | 'chase' | 'windup' | 'attack' | 'hurt' | 'dead';
+type BossState = 'dormant' | 'intro' | 'guard' | 'chase' | 'maneuver' | 'windup' | 'attack' | 'hurt' | 'dead';
+/** footwork between attacks: close in with a hop, back off, jump over the hero, or dodge a swing */
+type Maneuver = 'hop' | 'backstep' | 'crossup' | 'dodge';
 
 /**
  * Chapter guardian. Telegraphs every attack (a "!" and a flash), gets faster and angrier
@@ -47,6 +49,9 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   private warning?: Phaser.GameObjects.Text;
   private move: BossMove = 'slash';
   private airborne = false;
+  private maneuver: Maneuver = 'hop';
+  private nextManeuverAt = 0;
+  private nextDodgeAt = 0;
   /** true while charging: touching the boss hurts */
   dangerous = false;
   /** heavy landing after a leap; the level decides who is caught in the shockwave */
@@ -205,11 +210,25 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.warning = undefined;
   }
 
-  update(playerX: number, playerY: number): void {
+  update(playerX: number, playerY: number, playerAttacking = false): void {
     if (!this.isActive) return;
     const now = this.scene.time.now;
     const body = this.body as Phaser.Physics.Arcade.Body;
     this.warning?.setPosition(this.x, this.y - this.displayHeight / 2 - 6);
+
+    if (this.aiState === 'maneuver') {
+      if (!this.airborne && !body.blocked.down) this.airborne = true;
+      const landed = this.airborne && body.blocked.down;
+      if (landed || now >= this.stateUntil) {
+        if (landed || this.maneuver === 'backstep' || this.maneuver === 'dodge') body.setVelocityX(0);
+        this.airborne = false;
+        this.anims.timeScale = 1;
+        this.aiState = 'guard';
+      } else {
+        this.keepInArena(body);
+        return;
+      }
+    }
 
     if (this.aiState === 'hurt' || this.aiState === 'windup' || this.aiState === 'attack') {
       if (this.move === 'dash' && this.aiState === 'attack') {
@@ -234,7 +253,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         return;
       }
       if (this.aiState === 'windup') {
-        this.startMove(playerX);
+        this.startMove(playerX, playerY);
         return;
       }
       this.applyPhaseTint();
@@ -246,9 +265,18 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const strayingFurther = Math.abs(this.x - this.spawnX) > GUARD_LEASH && dx * (this.x - this.spawnX) > 0;
     const ready = now - this.lastAttackAt > this.cooldown;
 
+    // react to the hero's swing: a quick hop out of reach
+    if (playerAttacking && dist < 120 && now >= this.nextDodgeAt) {
+      this.nextDodgeAt = now + 1600 / this.aggression;
+      if (Math.random() < (this.phase === 2 ? 0.55 : 0.3) * this.aggression) {
+        this.startManeuver('dodge', dx);
+        return;
+      }
+    }
+
     if (ready) {
       let move: BossMove | null = null;
-      if (dist <= this.def.attackRange) move = 'slash';
+      if (dist <= this.def.attackRange || (Math.abs(dx) < 120 && playerY < this.y - 70 && Math.random() < 0.5)) move = 'slash';
       else if (Math.abs(dx) < 380) {
         const options: BossMove[] = ['dash', 'leap'];
         if (this.phase === 2) options.push('shoot', 'dash');
@@ -260,6 +288,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         this.stateUntil = now + this.windup * (move === 'slash' ? 1 : 1.25);
         body.setVelocityX(0);
         this.setFlipX(dx < 0);
+        this.anims.timeScale = 1;
         this.play(this.animKey('Idle'), true);
         this.setTint(move === 'slash' ? 0xffd36b : move === 'dash' ? 0xff9a6b : 0xb8a0ff);
         this.showWarning();
@@ -268,10 +297,36 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
       }
     }
 
+    // footwork while the next attack recharges
+    if (now >= this.nextManeuverAt && body.blocked.down) {
+      this.nextManeuverAt = now + Phaser.Math.Between(700, 1500) / this.aggression;
+      const near = Math.abs(dx) < this.def.attackRange * 1.8;
+      const roll = Math.random();
+      if (!near && Math.abs(dx) < 420 && roll < 0.55) {
+        this.startManeuver('hop', dx);
+        return;
+      }
+      if (near && !ready) {
+        const behind = this.x + Math.sign(dx) * 170;
+        const room = Math.abs(behind - this.spawnX) < GUARD_LEASH;
+        if (roll < 0.35 && room) {
+          this.startManeuver('crossup', dx);
+          return;
+        }
+        if (roll < 0.75) {
+          this.startManeuver('backstep', dx);
+          return;
+        }
+      }
+    }
+
     if (!strayingFurther && Math.abs(dx) > this.def.attackRange * 0.6) {
       this.aiState = 'chase';
       const dir = Math.sign(dx) as 1 | -1;
-      body.setVelocityX(dir * this.speed);
+      // pros sprint at you; keep a little spacing while the attack recharges
+      const spacing = !ready && Math.abs(dx) < this.def.attackRange * 1.6;
+      body.setVelocityX(spacing ? 0 : dir * this.speed * 1.8);
+      this.anims.timeScale = spacing ? 1 : 1.5;
       this.setFlipX(dir < 0);
       this.play(this.animKey('Walk'), true);
       return;
@@ -279,7 +334,58 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
 
     this.aiState = 'guard';
     body.setVelocityX(0);
+    this.anims.timeScale = 1;
     this.play(this.animKey('Idle'), true);
+  }
+
+  /** 0.9 Story, 1.15 Medium, 1.3 Hard (taken from the speed tuning) */
+  private get aggression(): number {
+    return this.tuning.speedScale * (this.phase === 2 ? 1.2 : 1);
+  }
+
+  private keepInArena(body: Phaser.Physics.Arcade.Body): void {
+    const off = this.x - this.spawnX;
+    if (Math.abs(off) > GUARD_LEASH && body.velocity.x * off > 0) body.setVelocityX(0);
+  }
+
+  private startManeuver(kind: Maneuver, dx: number): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const toward = (Math.sign(dx) || 1) as 1 | -1;
+    this.hideWarning();
+    this.aiState = 'maneuver';
+    this.maneuver = kind;
+    this.airborne = false;
+    this.anims.timeScale = 1.6;
+    this.play(this.animKey('Walk'), true);
+    switch (kind) {
+      case 'hop':
+        // a quick jump that closes the gap
+        body.setVelocity(toward * Phaser.Math.Clamp(Math.abs(dx) * 1.1, 160, 330), -360);
+        this.setFlipX(toward < 0);
+        this.stateUntil = this.scene.time.now + 900;
+        break;
+      case 'crossup':
+        // leap over the hero to land behind them
+        body.setVelocity(toward * 300, -500);
+        this.setFlipX(toward < 0);
+        this.stateUntil = this.scene.time.now + 1100;
+        break;
+      case 'backstep':
+        body.setVelocity(-toward * 260, -170);
+        this.setFlipX(toward < 0);
+        this.stateUntil = this.scene.time.now + 300;
+        break;
+      case 'dodge':
+        body.setVelocity(-toward * 340, -300);
+        this.setFlipX(toward < 0);
+        this.setTint(0xcfd8ff);
+        this.scene.time.delayedCall(220, () => {
+          if (this.active && this.aiState !== 'dead') this.applyPhaseTint();
+        });
+        this.stateUntil = this.scene.time.now + 700;
+        break;
+    }
+    audio.sfx('jump', { volume: 0.35, vary: 0.2 });
   }
 
   private recover(ms: number): void {
@@ -290,7 +396,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     this.play(this.animKey('Idle'), true);
   }
 
-  private startMove(playerX: number): void {
+  private startMove(playerX: number, playerY: number): void {
     this.hideWarning();
     this.applyPhaseTint();
     this.aiState = 'attack';
@@ -301,6 +407,8 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     switch (this.move) {
       case 'slash':
         this.stateUntil = this.scene.time.now + 600;
+        // anti-air: jump into the swing when the hero is above
+        if (playerY < this.y - 70 && Math.abs(playerX - this.x) < 140) body.setVelocityY(-420);
         this.play(this.animKey('Attack'), true);
         this.scene.time.delayedCall(this.def.hitDelayMs ?? 200, () => {
           if (this.aiState === 'attack' && this.move === 'slash') {

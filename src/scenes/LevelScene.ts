@@ -225,7 +225,7 @@ export class LevelScene extends Phaser.Scene {
     for (const enemy of this.enemies) enemy.update(this.player.x, this.player.y);
 
     if (this.boss?.active) {
-      this.boss.update(this.player.x, this.player.y);
+      this.boss.update(this.player.x, this.player.y, this.player.attacking);
       if (this.boss.dangerous && this.physics.overlap(this.player, this.boss)) {
         this.player.takeDamage(1, this.boss.x);
       }
