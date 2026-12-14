@@ -115,7 +115,7 @@ export const LAYOUTS: Record<string, LevelLayout> = {
       [100, 103],
     ],
     enemies: [
-      { col: 9, tier: 1 },
+      { col: 18, tier: 1 },
       { col: 35, tier: 1 },
       { col: 52, tier: 2 },
       { col: 74, tier: 1 },
