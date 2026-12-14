@@ -83,8 +83,18 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.body!.setOffset(this.width * 0.25, this.height * 0.15);
     }
 
+    if (def.flying) (this.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+    this.homeY = y;
+
     this.createAnimations();
     this.play(this.animKey('Idle'));
+  }
+
+  /** height it hovers at (flyers only); set by the level after spawning */
+  homeY: number;
+
+  private face(dir: number): void {
+    this.setFlipX(dir < 0 !== Boolean(this.def.facesLeft));
   }
 
   get isDead(): boolean {
@@ -155,6 +165,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.aiState === 'hurt' || this.aiState === 'windup' || this.aiState === 'attack') {
       if (now < this.stateUntil) {
         if (this.aiState !== 'hurt') body.setVelocityX(0);
+        if (this.def.flying && this.aiState !== 'hurt') body.setVelocityY(0);
         return;
       }
       if (this.aiState === 'windup') {
@@ -167,13 +178,19 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const dx = playerX - this.x;
     const dist = Math.hypot(dx, playerY - this.y);
     const speed = this.def.speed * this.tuning.speedScale;
+    if (this.def.flying) {
+      // bob at home height; swoop down toward the player when it notices them
+      const chasing = dist <= this.def.detectionRange;
+      const targetY = chasing ? Phaser.Math.Clamp(playerY - 6, this.homeY - 40, this.homeY + 150) : this.homeY + Math.sin(now / 420) * 10;
+      body.setVelocityY(Phaser.Math.Clamp((targetY - this.y) * 3, -140, 140));
+    }
 
     if (dist <= this.def.attackRange && now - this.lastAttackAt > this.def.attackCooldownMs) {
       // telegraph: stop, face the player, flash
       this.aiState = 'windup';
       this.stateUntil = now + this.tuning.windupMs;
       body.setVelocityX(0);
-      this.setFlipX(dx < 0);
+      this.face(dx);
       this.play(this.animKey('Idle'), true);
       this.setTint(0xffd36b);
       this.scene.tweens.add({ targets: this, y: this.y - 3, duration: 80, yoyo: true, repeat: 1 });
@@ -183,7 +200,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (dist <= this.def.detectionRange && Math.abs(dx) > this.def.attackRange * 0.6) {
       this.aiState = 'chase';
       const dir = Math.sign(dx) as 1 | -1;
-      this.setFlipX(dir < 0);
+      this.face(dir);
       // never chase off its ledge or into a pit: wait at the edge instead
       if ((dir < 0 && this.x <= this.bounds[0]) || (dir > 0 && this.x >= this.bounds[1])) {
         body.setVelocityX(0);
@@ -205,7 +222,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.x <= this.patrolMinX) this.patrolDir = 1;
     if (this.x >= this.patrolMaxX) this.patrolDir = -1;
     body.setVelocityX(this.patrolDir * speed * 0.5);
-    this.setFlipX(this.patrolDir < 0);
+    this.face(this.patrolDir);
     this.play(this.animKey('Walk'), true);
   }
 

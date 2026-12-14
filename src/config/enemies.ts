@@ -22,6 +22,10 @@ export interface EnemyDef {
   hitDelayMs?: number;
   /** frames per second for the attack animation (default 12) */
   attackFps?: number;
+  /** the art faces left (most packs face right) */
+  facesLeft?: boolean;
+  /** hovers in the air, swoops at the player, ignores ledges */
+  flying?: boolean;
 }
 
 export const ENEMY_ANIMATION_NAMES = ['Idle', 'Walk', 'Attack', 'Hurt', 'Death'] as const;
@@ -105,6 +109,17 @@ export const ENEMIES: EnemyDef[] = [
     attackCooldownMs: 650,
     tier: 3,
   },
+  // Monsters Creatures Fantasy by LuizMelo (CC0)
+  { id: 'monsters/mushroom', path: 'monsters/mushroom', frameSize: 150, walkFile: 'Walk', health: 44, damage: 8, speed: 62, detectionRange: 220, attackRange: 40, attackCooldownMs: 950, tier: 1, body: { w: 22, h: 34, x: 64, y: 67 }, scale: 1.1, hitDelayMs: 380, attackFps: 14 },
+  { id: 'monsters/goblin', path: 'monsters/goblin', frameSize: 150, walkFile: 'Walk', health: 50, damage: 10, speed: 92, detectionRange: 260, attackRange: 42, attackCooldownMs: 800, tier: 2, body: { w: 22, h: 34, x: 62, y: 67 }, scale: 1.1, hitDelayMs: 340, attackFps: 16 },
+  { id: 'monsters/eye', path: 'monsters/eye', frameSize: 150, walkFile: 'Walk', health: 42, damage: 10, speed: 85, detectionRange: 280, attackRange: 44, attackCooldownMs: 900, tier: 2, body: { w: 28, h: 26, x: 62, y: 64 }, scale: 1.0, hitDelayMs: 380, attackFps: 16, flying: true },
+  { id: 'monsters/skeleton', path: 'monsters/skeleton', frameSize: 150, walkFile: 'Walk', health: 84, damage: 15, speed: 70, detectionRange: 260, attackRange: 50, attackCooldownMs: 750, tier: 3, body: { w: 24, h: 46, x: 62, y: 55 }, scale: 1.1, hitDelayMs: 420, attackFps: 16 },
+  // monsters drawn by a friend of Adam's (used with permission)
+  { id: 'friend/slime', path: 'friend/slime', frameSize: 32, walkFile: 'Walk', health: 36, damage: 8, speed: 55, detectionRange: 200, attackRange: 36, attackCooldownMs: 1000, tier: 1, body: { w: 18, h: 16, x: 2, y: 16 }, scale: 1.7, hitDelayMs: 300 },
+  { id: 'friend/bat', path: 'friend/bat', frameSize: 32, walkFile: 'Walk', health: 34, damage: 9, speed: 95, detectionRange: 300, attackRange: 40, attackCooldownMs: 900, tier: 2, body: { w: 20, h: 18, x: 6, y: 7 }, scale: 1.6, hitDelayMs: 360, attackFps: 14, flying: true },
+  { id: 'friend/biter', path: 'friend/biter', frameSize: 64, walkFile: 'Walk', health: 70, damage: 14, speed: 0, detectionRange: 200, attackRange: 58, attackCooldownMs: 1100, tier: 2, body: { w: 18, h: 36, x: 22, y: 28 }, scale: 1.3, hitDelayMs: 380 },
+  { id: 'friend/reaper', path: 'friend/reaper', frameSize: 64, walkFile: 'Walk', health: 90, damage: 16, speed: 78, detectionRange: 280, attackRange: 62, attackCooldownMs: 800, tier: 3, body: { w: 20, h: 38, x: 14, y: 26 }, scale: 1.4, hitDelayMs: 360 },
+  { id: 'friend/sandworm', path: 'friend/sandworm', frameSize: 64, walkFile: 'Walk', health: 140, damage: 20, speed: 72, detectionRange: 320, attackRange: 66, attackCooldownMs: 850, tier: 4, body: { w: 18, h: 44, x: 10, y: 20 }, scale: 1.45, hitDelayMs: 300, facesLeft: true },
   // elite monsters (Hard only) — CreativeKind, free for commercial use, pack not redistributed
   {
     id: 'nightborne',

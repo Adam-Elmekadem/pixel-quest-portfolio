@@ -608,7 +608,9 @@ export class LevelScene extends Phaser.Scene {
       const tier = this.rank >= 2 && spot.tier < 3 ? ((spot.tier + 1) as 2 | 3) : spot.tier;
       const candidates = getEnemiesByTier(tier).filter((e) => this.level.enemyIds.includes(e.id));
       if (candidates.length === 0) continue;
-      const picked = this.rnd.pick(candidates);
+      // favour each chapter's own monsters over the original seaport crew
+      const local = candidates.filter((e) => !e.id.startsWith('seaport/'));
+      const picked = this.rnd.pick(local.length && this.rnd.frac() < 0.75 ? local : candidates);
       const def = this.rank >= 2 ? { ...picked, health: Math.round(picked.health * HARD_HEALTH) } : picked;
       const h = spot.h ?? this.surfaceAt(spot.col);
       const x = spot.col * TILE;
@@ -622,13 +624,18 @@ export class LevelScene extends Phaser.Scene {
           patrol = Math.max(TILE * 0.5, ((p[1] - p[0] + 1) / 2 - 0.75) * TILE);
           bounds = [p[0] * TILE + 12, (p[1] + 1) * TILE - 12];
         }
-      } else {
+      } else if (!def.flying) {
         bounds = this.walkSpan(Math.floor(spot.col), h);
       }
 
       const enemy = new Enemy(this, x, y, def, this.tuning, patrol, bounds);
       enemy.setDepth(2);
       this.standOn(enemy, this.groundTop - h * TILE);
+      if (def.flying) {
+        // flyers hover about three tiles above their spot
+        (enemy.body as Phaser.Physics.Arcade.Body).reset(enemy.x, enemy.y - TILE * 3);
+        enemy.homeY = enemy.y;
+      }
       enemy.onStrike = (e, reach, damage) => this.resolveStrike(e, reach, damage, 48);
       this.physics.add.collider(enemy, this.ground);
       this.physics.add.collider(enemy, this.platforms);

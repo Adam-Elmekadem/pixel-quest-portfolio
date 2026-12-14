@@ -1,5 +1,9 @@
 import { t } from '../i18n';
 
+const SEAPORT = ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6'];
+/** each chapter mixes the original crew with its own monsters */
+const pool = (...ids: string[]): string[] => [...SEAPORT, ...ids];
+
 export interface LevelConfig {
   id: string;
   navLabel: string;
@@ -22,7 +26,7 @@ export const LEVELS: LevelConfig[] = [
     id: 'home',
     navLabel: t('ch.home'),
     tileset: 'golden-forest',
-    enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6', 'nightborne', 'necromancer'],
+    enemyIds: pool('friend/slime', 'monsters/mushroom', 'friend/bat', 'monsters/goblin', 'friend/reaper', 'nightborne', 'friend/sandworm'),
     bossId: 'bosses/1',
     lootContentKey: 'about',
     chapter: 1,
@@ -32,7 +36,7 @@ export const LEVELS: LevelConfig[] = [
     id: 'experience',
     navLabel: t('ch.experience'),
     tileset: 'city',
-    enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6', 'nightborne', 'necromancer'],
+    enemyIds: pool('monsters/goblin', 'monsters/eye', 'friend/biter', 'monsters/skeleton', 'friend/reaper', 'nightborne', 'necromancer'),
     bossId: 'bosses/bringer',
     lootContentKey: 'experience',
     chapter: 2,
@@ -42,7 +46,7 @@ export const LEVELS: LevelConfig[] = [
     id: 'skills',
     navLabel: t('ch.skills'),
     tileset: 'night-woods',
-    enemyIds: ['seaport/1', 'seaport/2', 'seaport/3', 'seaport/4', 'seaport/5', 'seaport/6', 'nightborne', 'necromancer'],
+    enemyIds: pool('friend/slime', 'friend/bat', 'monsters/eye', 'friend/biter', 'monsters/skeleton', 'friend/sandworm', 'necromancer'),
     bossId: 'bosses/shadow',
     lootContentKey: 'skills',
     chapter: 3,

@@ -153,6 +153,8 @@ const CREDITS = [
   { what: t('credits.tiles'), who: 'Woods Tileset by Karsiori (CC0)', href: 'https://karsiori.itch.io/woods-tileset-and-background' },
   { what: t('credits.tiles'), who: 'Cave Tileset by GrafxKid (CC0)', href: 'https://grafxkid.itch.io' },
   { what: t('credits.tiles'), who: 'Free Industrial Zone Tileset by CraftPix.net', href: 'https://free-game-assets.itch.io/free-industrial-zone-tileset-pixel-art' },
+  { what: t('credits.chars'), who: 'Monsters Creatures Fantasy by LuizMelo (CC0)', href: 'https://luizmelo.itch.io/monsters-creatures-fantasy' },
+  { what: t('credits.chars'), who: 'Bat, slime, biter, reaper and sand worm: pixel art by a friend of Adam', href: 'https://github.com/Adam-Elmekadem' },
   { what: t('credits.chars'), who: 'NightBorne Warrior and Necromancer by CreativeKind', href: 'https://creativekind.itch.io' },
   { what: t('credits.avatar'), who: 'Ozzbit Games (free hero template)', href: 'https://ozzbit-games.itch.io' },
   { what: t('credits.shadow'), who: 'Martial Hero by LuizMelo (CC0)', href: 'https://luizmelo.itch.io/martial-hero' },
