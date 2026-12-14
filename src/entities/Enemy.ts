@@ -24,7 +24,7 @@ export function preloadEnemy(scene: Phaser.Scene, def: EnemyDef): void {
   }
 }
 
-type EnemyState = 'patrol' | 'chase' | 'windup' | 'attack' | 'hurt' | 'dead';
+type EnemyState = 'patrol' | 'chase' | 'return' | 'windup' | 'attack' | 'hurt' | 'dead';
 
 /** How fights feel: calm by default, Challenge mode in Options turns it up. */
 export interface CombatTuning {
@@ -32,6 +32,8 @@ export interface CombatTuning {
   speedScale: number;
   /** telegraph before each attack, ms */
   windupMs: number;
+  /** how far enemies notice and follow the hero (1 = their own range) */
+  senseScale?: number;
 }
 
 /**
@@ -49,6 +51,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private patrolDir: 1 | -1 = 1;
   private lastAttackAt = 0;
   private stateUntil = 0;
+  private spawnX: number;
+  private spawnY: number;
+  /** set by the level: below this y the enemy has fallen out of the world (into a pit) */
+  fallLimitY = Infinity;
   /** asks the level to hurt the player if still in reach; returns nothing */
   onStrike?: (enemy: Enemy, reach: number, damage: number) => void;
   onDeath?: (enemy: Enemy) => void;
@@ -68,6 +74,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.tuning = tuning;
     this.health = def.health;
     this.bounds = bounds ?? [-Infinity, Infinity];
+    this.spawnX = x;
+    this.spawnY = y;
     this.patrolMinX = Math.max(x - patrolRange, this.bounds[0]);
     this.patrolMaxX = Math.min(x + patrolRange, this.bounds[1]);
 
@@ -162,6 +170,42 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const now = this.scene.time.now;
     const body = this.body as Phaser.Physics.Arcade.Body;
 
+    // fell into a pit anyway (knocked off a ledge): fade back in at its post
+    if (body.bottom > this.fallLimitY) {
+      this.goHome();
+      return;
+    }
+    this.act(playerX, playerY, now, body);
+    // ground enemies never step off their ledge, even when knocked back
+    if (!this.def.flying) {
+      const cx = body.center.x;
+      if (cx < this.bounds[0]) {
+        body.x += this.bounds[0] - cx;
+        if (body.velocity.x < 0) body.setVelocityX(0);
+      } else if (cx > this.bounds[1]) {
+        body.x -= cx - this.bounds[1];
+        if (body.velocity.x > 0) body.setVelocityX(0);
+      }
+    }
+  }
+
+  /** remember where it stands now as its post (called by the level once it is placed) */
+  setHome(): void {
+    this.spawnX = this.x;
+    this.spawnY = this.y;
+    this.homeY = this.y;
+  }
+
+  private goHome(): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.reset(this.spawnX, this.def.flying ? this.homeY : this.spawnY);
+    this.aiState = 'patrol';
+    this.setAlpha(0);
+    this.scene.tweens.add({ targets: this, alpha: 1, duration: 400 });
+  }
+
+  private act(playerX: number, playerY: number, now: number, body: Phaser.Physics.Arcade.Body): void {
+
     if (this.aiState === 'hurt' || this.aiState === 'windup' || this.aiState === 'attack') {
       if (now < this.stateUntil) {
         if (this.aiState !== 'hurt') body.setVelocityX(0);
@@ -197,7 +241,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
-    if (dist <= this.def.detectionRange && Math.abs(dx) > this.def.attackRange * 0.6) {
+    const sense = this.def.detectionRange * (this.tuning.senseScale ?? 1);
+    if (dist <= sense && Math.abs(dx) > this.def.attackRange * 0.6) {
       this.aiState = 'chase';
       const dir = Math.sign(dx) as 1 | -1;
       this.face(dir);
@@ -212,10 +257,23 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
-    if (dist <= this.def.detectionRange) {
+    if (dist <= sense) {
       body.setVelocityX(0);
       this.play(this.animKey('Idle'), true);
       return;
+    }
+
+    // the hero got away: give up and walk back to the post
+    const homeDx = this.spawnX - this.x;
+    if (this.aiState === 'chase' || (this.aiState === 'return' && Math.abs(homeDx) > 6)) {
+      if (Math.abs(homeDx) > 6) {
+        this.aiState = 'return';
+        const dir = Math.sign(homeDx) as 1 | -1;
+        body.setVelocityX(dir * speed * 0.7);
+        this.face(dir);
+        this.play(this.animKey('Walk'), true);
+        return;
+      }
     }
 
     this.aiState = 'patrol';

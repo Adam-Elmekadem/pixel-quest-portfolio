@@ -38,8 +38,8 @@ const BOSS_TRIGGER_DISTANCE = 220;
 const RESPAWN_DELAY_MS = 1200;
 
 const STORY: CombatTuning = { damageScale: 1, speedScale: 0.9, windupMs: 480 };
-const MEDIUM: CombatTuning = { damageScale: 1, speedScale: 1.15, windupMs: 320 };
-const HARD: CombatTuning = { damageScale: 1.3, speedScale: 1.3, windupMs: 250 };
+const MEDIUM: CombatTuning = { damageScale: 1, speedScale: 1.15, windupMs: 320, senseScale: 1.1 };
+const HARD: CombatTuning = { damageScale: 1.3, speedScale: 1.3, windupMs: 250, senseScale: 1.5 };
 const TUNING = [STORY, MEDIUM, HARD];
 /** hearts for Story, Medium, Hard */
 const HEARTS = [8, 5, 4];
@@ -634,8 +634,9 @@ export class LevelScene extends Phaser.Scene {
       if (def.flying) {
         // flyers hover about three tiles above their spot
         (enemy.body as Phaser.Physics.Arcade.Body).reset(enemy.x, enemy.y - TILE * 3);
-        enemy.homeY = enemy.y;
       }
+      enemy.setHome();
+      enemy.fallLimitY = this.groundTop + 10;
       enemy.onStrike = (e, reach, damage) => this.resolveStrike(e, reach, damage, 48);
       this.physics.add.collider(enemy, this.ground);
       this.physics.add.collider(enemy, this.platforms);
