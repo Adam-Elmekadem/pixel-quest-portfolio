@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { LEVELS, type LevelConfig } from '../config/levels';
 import { ENVIRONMENTS, type EnvironmentDef } from '../config/environments';
-import { LAYOUTS, type LevelLayout } from '../config/layouts';
+import { layoutFor, type LevelLayout } from '../config/layouts';
 import { selectedCharacter } from '../config/characters';
-import { getSettings, isHard } from '../state/settings';
+import { difficultyRank, getSettings } from '../state/settings';
 import { Player, FOCUS_MAX, type AttackEvent } from '../entities/Player';
 import { Enemy, type CombatTuning } from '../entities/Enemy';
 import { getEnemiesByTier } from '../config/enemies';
@@ -38,9 +38,14 @@ const BOSS_TRIGGER_DISTANCE = 220;
 const RESPAWN_DELAY_MS = 1200;
 
 const STORY: CombatTuning = { damageScale: 1, speedScale: 0.9, windupMs: 480 };
-const HARD: CombatTuning = { damageScale: 1, speedScale: 1.15, windupMs: 320 };
-const STORY_HEARTS = 8;
-const HARD_HEARTS = 5;
+const MEDIUM: CombatTuning = { damageScale: 1, speedScale: 1.15, windupMs: 320 };
+const HARD: CombatTuning = { damageScale: 1.3, speedScale: 1.3, windupMs: 250 };
+const TUNING = [STORY, MEDIUM, HARD];
+/** hearts for Story, Medium, Hard */
+const HEARTS = [8, 5, 4];
+/** Hard: enemies and bosses take this much more to bring down */
+const HARD_HEALTH = 1.35;
+const HARD_BOSS_HEALTH = 1.5;
 /** freeze-frame on a landed blow, ms */
 const HIT_STOP_MS = 45;
 const SLAM_RADIUS = 150;
@@ -87,6 +92,8 @@ export class LevelScene extends Phaser.Scene {
   private bossNameText: Phaser.GameObjects.Text | null = null;
   private hud!: HeartsHud;
   private hard = false;
+  /** 0 Story, 1 Medium, 2 Hard */
+  private rank: 0 | 1 | 2 = 0;
   private spikes!: Phaser.Physics.Arcade.StaticGroup;
   private spikeSpans: Array<[number, number]> = [];
   private lastSafeX = TILE * 3;
@@ -113,10 +120,11 @@ export class LevelScene extends Phaser.Scene {
   create(data: { levelId: string }): void {
     this.levelId = data.levelId;
     this.level = LEVELS.find((l) => l.id === this.levelId) ?? LEVELS[0];
-    this.layout = LAYOUTS[this.level.id] ?? LAYOUTS.home;
+    this.rank = difficultyRank();
+    this.layout = layoutFor(this.level.id, this.rank);
     this.env = ENVIRONMENTS[this.layout.environment];
-    this.hard = isHard();
-    this.tuning = this.hard ? HARD : STORY;
+    this.hard = this.rank >= 1;
+    this.tuning = TUNING[this.rank];
     audio.play(this.level.id as TrackId);
     this.rnd = new Phaser.Math.RandomDataGenerator([this.level.id]);
 
@@ -595,9 +603,13 @@ export class LevelScene extends Phaser.Scene {
     const challenge = this.hard;
     for (const spot of this.layout.enemies) {
       if (spot.challenge && !challenge) continue;
-      const candidates = getEnemiesByTier(spot.tier).filter((e) => this.level.enemyIds.includes(e.id));
+      if (spot.tier === 4 && this.rank < 2) continue;
+      // Hard: every regular enemy is one tier tougher
+      const tier = this.rank >= 2 && spot.tier < 3 ? ((spot.tier + 1) as 2 | 3) : spot.tier;
+      const candidates = getEnemiesByTier(tier).filter((e) => this.level.enemyIds.includes(e.id));
       if (candidates.length === 0) continue;
-      const def = this.rnd.pick(candidates);
+      const picked = this.rnd.pick(candidates);
+      const def = this.rank >= 2 ? { ...picked, health: Math.round(picked.health * HARD_HEALTH) } : picked;
       const h = spot.h ?? this.surfaceAt(spot.col);
       const x = spot.col * TILE;
       const y = this.groundTop - h * TILE - 40;
@@ -859,7 +871,8 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private createBoss(): void {
-    const def = getBossDef(this.level.bossId);
+    const baseDef = getBossDef(this.level.bossId);
+    const def = this.rank >= 2 ? { ...baseDef, health: Math.round(baseDef.health * HARD_BOSS_HEALTH) } : baseDef;
     const x = (this.layout.cols - 11) * TILE;
     const boss = new Boss(this, x, this.groundTop - 80, def, this.tuning);
     boss.setDepth(2);
@@ -971,7 +984,7 @@ export class LevelScene extends Phaser.Scene {
       .setDepth(1000);
 
     this.hud = new HeartsHud(this, 16, 44);
-    this.player.setMaxHearts(this.hard ? HARD_HEARTS : STORY_HEARTS);
+    this.player.setMaxHearts(HEARTS[this.rank]);
     this.hud.setFocus(0, FOCUS_MAX);
 
     this.bossHealthBar = this.add

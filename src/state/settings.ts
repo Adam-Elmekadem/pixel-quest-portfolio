@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'pixelquest:settings:v1';
 
-export type Difficulty = 'story' | 'hard';
+export type Difficulty = 'story' | 'medium' | 'hard';
 
 export interface Settings {
   /** music and sound effects */
@@ -9,8 +9,10 @@ export interface Settings {
   reducedMotion: boolean;
   /** player takes no damage, so every chapter can be explored calmly */
   assistMode: boolean;
-  /** chosen on first Play: story = more hearts and slower enemies; hard = 5 hearts, contact damage, extra enemies */
+  /** chosen on first Play: story = 8 hearts; medium = 5 hearts, contact damage, extra enemies; hard = 4 hearts, elite monsters, longer chapters */
   difficulty: Difficulty | null;
+  /** 2 = three difficulties (the old 'hard' became 'medium') */
+  difficultyVersion?: number;
   /** character id from config/characters (pixel Adam by default) */
   hero: string;
   /** the visitor chose a hero themselves (keeps an explicit 'biker' choice) */
@@ -27,6 +29,7 @@ const DEFAULTS: Settings = {
   assistMode: false,
   hero: 'adam',
   difficulty: null,
+  difficultyVersion: 2,
 };
 
 let current: Settings = load();
@@ -43,6 +46,9 @@ function load(): Settings {
     const legacy = saved as { challenge?: boolean };
     if (legacy.challenge && !saved.difficulty) saved.difficulty = 'hard';
     delete legacy.challenge;
+    // the first Hard mode is now Medium; the new Hard is tougher
+    if (saved.difficulty === 'hard' && !saved.difficultyVersion) saved.difficulty = 'medium';
+    saved.difficultyVersion = 2;
     return { ...DEFAULTS, ...saved };
   } catch {
     return { ...DEFAULTS };
@@ -68,7 +74,12 @@ export function onSettingsChange(fn: (s: Settings) => void): () => void {
   return () => listeners.delete(fn);
 }
 
-/** true in Hard mode (also used before a choice is made, e.g. by direct chapter links) */
+/** 0 = Story (also before a choice is made), 1 = Medium, 2 = Hard */
+export function difficultyRank(): 0 | 1 | 2 {
+  return current.difficulty === 'hard' ? 2 : current.difficulty === 'medium' ? 1 : 0;
+}
+
+/** Medium or Hard: contact damage, extra enemies, fewer hearts */
 export function isHard(): boolean {
-  return current.difficulty === 'hard';
+  return difficultyRank() >= 1;
 }

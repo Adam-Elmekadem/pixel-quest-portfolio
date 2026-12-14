@@ -8,8 +8,9 @@ export interface EnemySpot {
   col: number;
   /** stands on a one-way platform this many tiles up (0 = ground or the block under it) */
   h?: number;
-  tier: 1 | 2 | 3;
-  /** only in Hard mode */
+  /** 4 = elite monster */
+  tier: 1 | 2 | 3 | 4;
+  /** only in Medium and Hard */
   challenge?: boolean;
 }
 
@@ -183,3 +184,102 @@ export const LAYOUTS: Record<string, LevelLayout> = {
     ],
   },
 };
+
+/**
+ * Hard mode inserts an extra 40-column gauntlet before each boss arena, in local columns
+ * (0 = where the arena used to start). Every piece is beatable with jump, double jump,
+ * dash and wall jumps; elites (tier 4) only appear here.
+ */
+type Extension = Omit<LevelLayout, 'environment' | 'cols' | 'treasures'> & { cols: number };
+
+const HARD_EXTENSIONS: Record<string, Extension> = {
+  home: {
+    cols: 40,
+    gaps: [[3, 6], [30, 33]],
+    blocks: [
+      [9, 10, 0, 2],
+      [11, 12, 0, 4],
+      [13, 14, 0, 6],
+      // spike-floored shaft: duck under the hanging wall, then zig-zag up
+      [22, 22, 4, 11],
+      [25, 26, 0, 10],
+    ],
+    platforms: [[31, 32, 3]],
+    spikes: [[16, 19], [23, 24]],
+    enemies: [
+      { col: 8, tier: 2 },
+      { col: 12, tier: 3 },
+      { col: 20, tier: 4 },
+      { col: 28, tier: 3 },
+      { col: 36, tier: 4 },
+    ],
+  },
+  experience: {
+    cols: 40,
+    gaps: [[10, 14]],
+    blocks: [
+      [4, 5, 0, 3],
+      [8, 9, 0, 6],
+      [15, 16, 0, 5],
+      [19, 19, 4, 12],
+      [22, 23, 0, 11],
+    ],
+    platforms: [[12, 12, 5], [27, 29, 3]],
+    spikes: [[20, 21], [26, 30]],
+    enemies: [
+      { col: 2, tier: 3 },
+      { col: 6, tier: 3 },
+      { col: 17.5, tier: 4 },
+      { col: 25, tier: 4 },
+      { col: 33, tier: 3 },
+      { col: 37, tier: 4 },
+    ],
+  },
+  skills: {
+    cols: 40,
+    gaps: [[2, 5], [9, 13], [32, 35]],
+    blocks: [
+      [6, 8, 0, 3],
+      [25, 25, 4, 13],
+      [28, 29, 0, 12],
+    ],
+    platforms: [[11, 11, 3], [16, 17, 3], [20, 21, 4]],
+    spikes: [[15, 22], [26, 27]],
+    enemies: [
+      { col: 7, tier: 3 },
+      { col: 14, tier: 4 },
+      { col: 23.5, tier: 4 },
+      { col: 31, tier: 3 },
+      { col: 37, tier: 4 },
+      { col: 38.5, tier: 4 },
+    ],
+  },
+};
+
+/** The boss arena is the last 20 columns of every layout. */
+const ARENA_COLS = 20;
+
+/** Layout for a chapter at a difficulty: Hard adds the gauntlet before the boss arena. */
+export function layoutFor(levelId: string, rank: 0 | 1 | 2): LevelLayout {
+  const base = LAYOUTS[levelId] ?? LAYOUTS.home;
+  const ext = HARD_EXTENSIONS[levelId];
+  if (rank < 2 || !ext) return base;
+  const cut = base.cols - ARENA_COLS;
+  const n = ext.cols;
+  const shift = (x: number) => (x >= cut ? x + n : x);
+  const span = <T extends number[]>(r: T): T => r.map((v, i) => (i < 2 ? shift(v) : v)) as T;
+  const local = <T extends number[]>(r: T): T => r.map((v, i) => (i < 2 ? v + cut : v)) as T;
+  return {
+    environment: base.environment,
+    cols: base.cols + n,
+    platforms: [...base.platforms.map(span), ...ext.platforms.map(local)],
+    blocks: [...(base.blocks ?? []).map(span), ...(ext.blocks ?? []).map(local)],
+    gaps: [...(base.gaps ?? []).map(span), ...(ext.gaps ?? []).map(local)],
+    spikes: [...(base.spikes ?? []).map(span), ...(ext.spikes ?? []).map(local)],
+    enemies: [
+      ...base.enemies.map((e) => ({ ...e, col: shift(e.col) })),
+      ...ext.enemies.map((e) => ({ ...e, col: e.col + cut })),
+    ],
+    treasures: base.treasures.map((t) => ({ ...t, col: shift(t.col) })),
+  };
+}

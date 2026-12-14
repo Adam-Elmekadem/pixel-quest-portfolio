@@ -736,7 +736,7 @@
 
 .pq-diff-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   margin: 12px 0;
 }
@@ -836,4 +836,9 @@
 [dir='rtl'] .pq-title-footer {
   left: 16px;
   right: 8vw;
+}
+
+/* the Hard card glows a little red */
+.pq-diff-card[data-pick='hard'] {
+  border-color: #8a2a22;
 }

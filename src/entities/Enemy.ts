@@ -19,7 +19,7 @@ export function preloadEnemy(scene: Phaser.Scene, def: EnemyDef): void {
     scene.load.spritesheet(
       textureKeyForEnemy(def, anim),
       `assets/enemies/${def.path}/${sourceFileFor(def, anim)}.png`,
-      { frameWidth: def.frameSize, frameHeight: def.frameSize },
+      { frameWidth: def.frameSize, frameHeight: def.frameHeight ?? def.frameSize },
     );
   }
 }
@@ -74,8 +74,14 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setCollideWorldBounds(true);
-    this.body!.setSize(this.width * 0.5, this.height * 0.85);
-    this.body!.setOffset(this.width * 0.25, this.height * 0.15);
+    if (def.scale) this.setScale(def.scale);
+    if (def.body) {
+      this.body!.setSize(def.body.w, def.body.h);
+      this.body!.setOffset(def.body.x, def.body.y);
+    } else {
+      this.body!.setSize(this.width * 0.5, this.height * 0.85);
+      this.body!.setOffset(this.width * 0.25, this.height * 0.15);
+    }
 
     this.createAnimations();
     this.play(this.animKey('Idle'));
@@ -97,7 +103,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       anims.create({
         key,
         frames: anims.generateFrameNumbers(textureKeyForEnemy(this.def, anim), {}),
-        frameRate: anim === 'Idle' ? 6 : 12,
+        frameRate: anim === 'Idle' ? 6 : anim === 'Attack' ? (this.def.attackFps ?? 12) : 12,
         repeat: LOOPING_ANIMATIONS.has(anim) ? -1 : 0,
       });
     }
@@ -207,10 +213,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.clearTint();
     this.aiState = 'attack';
     this.lastAttackAt = this.scene.time.now;
-    this.stateUntil = this.scene.time.now + 420;
+    this.stateUntil = this.scene.time.now + Math.max(420, (this.def.hitDelayMs ?? 140) + 280);
     this.play(this.animKey('Attack'), true);
     // the blow lands a beat into the swing; the level checks if the player is still there
-    this.scene.time.delayedCall(140, () => {
+    this.scene.time.delayedCall(this.def.hitDelayMs ?? 140, () => {
       if (this.aiState === 'attack') {
         this.onStrike?.(this, this.def.attackRange + 10, Math.round(this.def.damage * this.tuning.damageScale));
       }

@@ -11,7 +11,17 @@ export interface EnemyDef {
   detectionRange: number;
   attackRange: number;
   attackCooldownMs: number;
-  tier: 1 | 2 | 3;
+  /** 4 = elite monsters, only in Hard */
+  tier: 1 | 2 | 3 | 4;
+  /** frame height when frames aren't square */
+  frameHeight?: number;
+  /** hitbox inside the frame, in source pixels (defaults to a centred box) */
+  body?: { w: number; h: number; x: number; y: number };
+  scale?: number;
+  /** ms from the start of the swing to the blow landing (default 140) */
+  hitDelayMs?: number;
+  /** frames per second for the attack animation (default 12) */
+  attackFps?: number;
 }
 
 export const ENEMY_ANIMATION_NAMES = ['Idle', 'Walk', 'Attack', 'Hurt', 'Death'] as const;
@@ -95,6 +105,42 @@ export const ENEMIES: EnemyDef[] = [
     attackCooldownMs: 650,
     tier: 3,
   },
+  // elite monsters (Hard only) — CreativeKind, free for commercial use, pack not redistributed
+  {
+    id: 'nightborne',
+    path: 'nightborne',
+    frameSize: 80,
+    walkFile: 'Walk',
+    health: 130,
+    damage: 20,
+    speed: 120,
+    detectionRange: 320,
+    attackRange: 58,
+    attackCooldownMs: 700,
+    tier: 4,
+    body: { w: 20, h: 28, x: 26, y: 36 },
+    scale: 1.6,
+    hitDelayMs: 380,
+    attackFps: 18,
+  },
+  {
+    id: 'necromancer',
+    path: 'necromancer',
+    frameSize: 160,
+    frameHeight: 128,
+    walkFile: 'Walk',
+    health: 150,
+    damage: 22,
+    speed: 70,
+    detectionRange: 360,
+    attackRange: 90,
+    attackCooldownMs: 1100,
+    tier: 4,
+    body: { w: 24, h: 48, x: 70, y: 66 },
+    scale: 1.15,
+    hitDelayMs: 520,
+    attackFps: 16,
+  },
 ];
 
 export function getEnemyDef(id: string): EnemyDef {
@@ -103,6 +149,6 @@ export function getEnemyDef(id: string): EnemyDef {
   return def;
 }
 
-export function getEnemiesByTier(tier: 1 | 2 | 3): EnemyDef[] {
+export function getEnemiesByTier(tier: 1 | 2 | 3 | 4): EnemyDef[] {
   return ENEMIES.filter((e) => e.tier === tier);
 }
